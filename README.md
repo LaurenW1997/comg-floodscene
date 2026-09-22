@@ -23,7 +23,10 @@ The scripts read the hindcast output on the model server and write the products 
 - `export_unity_4pts.py` is the hydrograph export. It reads the merged ponded depth field of each experiment at four fixed anchor nodes, checks that they are land cells, cuts the 96 hour window from 00:00 UTC 29 August to 00:00 UTC 2 September 2021, and writes one CSV per experiment plus `metadata.json` with the node indices and coordinates.
 - `comsrv6_check_hrrr_rain.py` compares the rainfall series in the forcing JSON with the HRRR forcing file hour by hour.
 
-Two further scripts run only on the model server and are not yet in this repository: the forcing export that writes `ida_sites_all.json` (wind speed, wind direction and rainfall rate at the site, Eq. 2 and 3 of the paper) and `extract_four_runs.py`, which produces the station tables in `data/stations/`.
+- `extract_four_runs.py` reads the same merged fields of the four experiments at the thirteen validation stations and at the anchor nodes and writes the station tables in `data/stations/` (peak level, peak timing and increment relative to Exp4 per station and at the target area).
+- `slice_forcing_window.py` cuts the full-record site forcing JSON to the same 97 hourly rows as the hydrographs, so that the runtime advances both from one step counter.
+
+One script runs only on the model server and is not yet in this repository: the forcing export that writes the full-record `ida_sites_all.json` (free surface elevation, wind speed, wind direction and rainfall rate at the site, Eq. 2 and 3 of the paper) from the ROMS output and the HRRR forcing files.
 
 Requirements: Python 3 with numpy, pandas, xarray and netCDF4.
 
