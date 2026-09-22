@@ -24,9 +24,8 @@ The scripts read the hindcast output on the model server and write the products 
 - `comsrv6_check_hrrr_rain.py` compares the rainfall series in the forcing JSON with the HRRR forcing file hour by hour.
 
 - `extract_four_runs.py` reads the same merged fields of the four experiments at the thirteen validation stations and at the anchor nodes and writes the station tables in `data/stations/` (peak level, peak timing and increment relative to Exp4 per station and at the target area).
-- `slice_forcing_window.py` cuts the full-record site forcing JSON to the same 97 hourly rows as the hydrographs, so that the runtime advances both from one step counter.
-
-One script runs only on the model server and is not yet in this repository: the forcing export that writes the full-record `ida_sites_all.json` (free surface elevation, wind speed, wind direction and rainfall rate at the site, Eq. 2 and 3 of the paper) from the ROMS output and the HRRR forcing files.
+- `extract_ida_sites_all.py` is the forcing export (third and fourth steps of Section 3.4). At each site it takes the nearest ROMS grid point, reads the hourly free surface elevation and the HRRR rainfall rate and 10 m wind components, converts the wind to speed and the direction it blows towards (Eq. 2 and 3), and writes the full-record `ida_sites_all.json`.
+- `slice_forcing_window.py` cuts that JSON to the same 97 hourly rows as the hydrographs, so that the runtime advances both from one step counter.
 
 Requirements: Python 3 with numpy, pandas, xarray and netCDF4.
 
