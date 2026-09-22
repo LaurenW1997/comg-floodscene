@@ -1,0 +1,90 @@
+{
+  "source": "zeta_combined (WRF-Hydro ponded depth at land cells), x1000 -> mm",
+  "grid": "/home/ywan245/result_analysis/grid/levee-ed/100m_MS_USACE_Verified.nc",
+  "runs": {
+    "Exp1": "/home/ywan245/result_analysis/nonlinear/0302_HOT_Mississippi_combine_USACE_Verified_Manning_0.028",
+    "Exp2": "/home/ywan245/result_analysis/nonlinear/Exp2_nowind",
+    "Exp3": "/home/ywan245/result_analysis/nonlinear/Exp3_norain",
+    "Exp4": "/home/ywan245/result_analysis/nonlinear/Exp4_riveronly"
+  },
+  "nodes": [
+    {
+      "y": 1345,
+      "x": 3891,
+      "lon": -90.06961822509766,
+      "lat": 29.954933166503906,
+      "land_elevation_m": -1.1296414901485148
+    },
+    {
+      "y": 1345,
+      "x": 3892,
+      "lon": -90.0685806274414,
+      "lat": 29.954933166503906,
+      "land_elevation_m": -0.5996185258266894
+    },
+    {
+      "y": 1346,
+      "x": 3891,
+      "lon": -90.06961822509766,
+      "lat": 29.955833435058594,
+      "land_elevation_m": -1.0823681970610184
+    },
+    {
+      "y": 1346,
+      "x": 3892,
+      "lon": -90.0685806274414,
+      "lat": 29.955833435058594,
+      "land_elevation_m": -0.5024785762382612
+    }
+  ],
+  "window_utc": [
+    "2021-08-29 00:00:00",
+    "2021-09-02 00:00:00"
+  ],
+  "summary": {
+    "Exp1": {
+      "rows": 97,
+      "mean_depth_mm_start": 11.8,
+      "mean_depth_mm_end": 220.7,
+      "node_max_mm": [
+        465.0,
+        0.0,
+        417.7,
+        0.0
+      ]
+    },
+    "Exp2": {
+      "rows": 97,
+      "mean_depth_mm_start": 11.8,
+      "mean_depth_mm_end": 221.2,
+      "node_max_mm": [
+        466.0,
+        0.0,
+        418.7,
+        0.0
+      ]
+    },
+    "Exp3": {
+      "rows": 97,
+      "mean_depth_mm_start": 0.0,
+      "mean_depth_mm_end": 0.0,
+      "node_max_mm": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Exp4": {
+      "rows": 97,
+      "mean_depth_mm_start": 0.0,
+      "mean_depth_mm_end": 0.0,
+      "node_max_mm": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  }
+}
