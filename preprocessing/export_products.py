@@ -143,7 +143,12 @@ def main(argv=None):
     def find_var(ds, given, *keys):
         if given:
             return given
-        hits = [v for v in ds.variables if any(k in v.lower() for k in keys)]
+        names = list(ds.variables)
+        exact = [v for v in names if v.lower() in keys]
+        if len(exact) == 1:
+            return exact[0]
+        want_time = "time" in keys
+        hits = [v for v in names if any(k in v.lower() for k in keys) and (("time" in v.lower()) == want_time)]
         if len(hits) != 1:
             raise SystemExit("cannot identify variable %s in %s; candidates %s (use the --*-var options)" % (keys, list(ds.variables), hits))
         return hits[0]
