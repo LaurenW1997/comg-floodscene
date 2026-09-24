@@ -79,6 +79,10 @@ def main(argv=None):
     p.add_argument("--forcing-dir", default=None, help="directory holding rain_*.nc and UVwind_*.nc (HRRR)")
     p.add_argument("--rain-file", default=None, help="explicit HRRR rain file (overrides --forcing-dir)")
     p.add_argument("--wind-file", default=None, help="explicit HRRR UVwind file (overrides --forcing-dir)")
+    p.add_argument("--on-model-grid", action="store_true",
+                   help="the rain and wind files are already on the model grid (e.g. rain_on_roms.nc, wind_on_roms.nc); sample them at the nearest anchor node instead of searching a lat/lon cell")
+    p.add_argument("--rain-var", default=None); p.add_argument("--u-var", default=None); p.add_argument("--v-var", default=None)
+    p.add_argument("--rain-time-var", default=None); p.add_argument("--wind-time-var", default=None)
     p.add_argument("--start", default="2021-08-29T00:00"); p.add_argument("--end", default="2021-09-02T00:00")
     p.add_argument("--location-id", default="new_orleans_french_quarter")
     p.add_argument("--out", default="exported")
@@ -136,23 +140,44 @@ def main(argv=None):
     print("HRRR files:", rain_file, wind_file)
     rain_ds = xr.open_dataset(rain_file, decode_times=False)
     wind_ds = xr.open_dataset(wind_file, decode_times=False)
+    def find_var(ds, given, *keys):
+        if given:
+            return given
+        hits = [v for v in ds.variables if any(k in v.lower() for k in keys)]
+        if len(hits) != 1:
+            raise SystemExit("cannot identify variable %s in %s; candidates %s (use the --*-var options)" % (keys, list(ds.variables), hits))
+        return hits[0]
+    rain_var = find_var(rain_ds, a.rain_var, "rain")
+    rain_tvar = find_var(rain_ds, a.rain_time_var, "time")
+    u_var = find_var(wind_ds, a.u_var, "uwind", "u_wind", "uwnd")
+    v_var = find_var(wind_ds, a.v_var, "vwind", "v_wind", "vwnd")
+    wind_tvar = find_var(wind_ds, a.wind_time_var, "time")
+    print("variables: rain=%s(%s) u=%s v=%s (%s)" % (rain_var, rain_tvar, u_var, v_var, wind_tvar))
+    yn, xn = sel["nearest"]["y"], sel["nearest"]["x"]
+    if a.on_model_grid:
+        for ds, var in ((rain_ds, rain_var), (wind_ds, u_var)):
+            shp = tuple(ds[var].shape)
+            if shp[-2:] != (NY, NX):
+                raise SystemExit("%s has shape %s, expected (time, %d, %d) on the model grid" % (var, shp, NY, NX))
+        jr = jw = yn; ir = iw = xn
+        print("on-model-grid sampling at the nearest anchor node y=%d x=%d" % (yn, xn))
+    else:
+        jr, ir = nearest_ij(rain_ds["lat"].values, rain_ds["lon"].values, lat0, lon0)
+        jw, iw = nearest_ij(wind_ds["lat"].values, wind_ds["lon"].values, lat0, lon0)
+        print("HRRR cells: rain j=%d i=%d, wind j=%d i=%d" % (jr, ir, jw, iw))
+    rain_time, wind_time = rain_ds[rain_tvar].values, wind_ds[wind_tvar].values
     mjd0, mjd1 = ((pd.Timestamp(x).to_pydatetime().replace(tzinfo=timezone.utc) - MJD0).total_seconds() / 86400.0 for x in (t0, t1))
-    for nm, tv in (("rain", rain_ds["rain_time"].values), ("wind", wind_ds["wind_time"].values)):
+    for nm, tv in (("rain", rain_time), ("wind", wind_time)):
         if tv.min() > mjd0 + 1 / 48 or tv.max() < mjd1 - 1 / 48:
             raise SystemExit("%s file covers MJD %.3f..%.3f but the window needs %.3f..%.3f; use the full-month files" % (nm, tv.min(), tv.max(), mjd0, mjd1))
-    jr, ir = nearest_ij(rain_ds["lat"].values, rain_ds["lon"].values, lat0, lon0)
-    jw, iw = nearest_ij(wind_ds["lat"].values, wind_ds["lon"].values, lat0, lon0)
-    rain_time, wind_time = rain_ds["rain_time"].values, wind_ds["wind_time"].values
-    print("HRRR cells: rain j=%d i=%d, wind j=%d i=%d" % (jr, ir, jw, iw))
-    yn, xn = sel["nearest"]["y"], sel["nearest"]["x"]
     series = {"zeta_m": [], "rain_kg_m2_s": [], "rain_mm_h": [], "wind_speed_mps": [], "wind_dir_deg": []}
     times = []
     for t in sorted(first_run_fields):
         dt = t.to_pydatetime().replace(tzinfo=timezone.utc)
         mjd = (dt - MJD0).total_seconds() / 86400.0
         ti_r = int(np.argmin(np.abs(rain_time - mjd))); ti_w = int(np.argmin(np.abs(wind_time - mjd)))
-        rain = float(rain_ds["rain"][ti_r, jr, ir].values)
-        u = float(wind_ds["Uwind"][ti_w, jw, iw].values); v = float(wind_ds["Vwind"][ti_w, jw, iw].values)
+        rain = float(rain_ds[rain_var][ti_r, jr, ir].values)
+        u = float(wind_ds[u_var][ti_w, jw, iw].values); v = float(wind_ds[v_var][ti_w, jw, iw].values)
         spd, ddir = wind_speed_dir(u, v)
         times.append(int(dt.timestamp()))
         series["zeta_m"].append(float(first_run_fields[t][yn, xn]))
@@ -161,7 +186,7 @@ def main(argv=None):
     rain_ds.close(); wind_ds.close()
     site = {"id": a.location_id, "lat": lat0, "lon": lon0, **series,
             "grid_angle_deg": info[(yn, xn)].get("grid_angle_deg")}
-    out_json = {"metadata": {"runs": runs, "grid": sel["grid"], "rain_file": rain_file, "wind_file": wind_file,
+    out_json = {"metadata": {"runs": runs, "grid": sel["grid"], "rain_file": rain_file, "wind_file": wind_file, "forcing_sampling": ("model grid, nearest anchor node" if a.on_model_grid else "nearest HRRR cell to (Lat0, Lon0)"),
                              "created_utc": int(datetime.now(timezone.utc).timestamp()),
                              "time_window": {"start_utc": t0.isoformat(), "end_utc": t1.isoformat()},
                              "note": "97 hourly rows aligned 1:1 with Exp*_sfcheadsubrt_4pts.csv; zeta_m is the Exp1 value at the nearest node and is not used by the application; wind_dir_deg is the direction the wind blows toward"},
