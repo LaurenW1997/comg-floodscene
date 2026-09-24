@@ -23,6 +23,8 @@ Two scripts, run on the model server, reduce the hindcast to the exported files.
 - `export_products.py` is the export script (steps 2 to 4). It checks that every selected node is a land cell, cuts the hourly output of each experiment to the 96 hour window, and writes one CSV hydrograph per experiment (ponded depth in mm at each node), the JSON forcing file (hourly wind speed, wind direction toward which the wind blows, and rainfall rate at the target area from the HRRR files, Eq. 2 and 3) and `metadata.json`.
 - `verify_products.py` compares a fresh export with the files deposited in `data/`.
 
+Provenance of the deposited files (verified on the model server on 2026-09-24): `select_nodes.py` with Lat0 = 29.9554, Lon0 = -90.0691 and Dx = Dy = 80 m selects nodes (1345, 3891), (1345, 3892), (1346, 3891), (1346, 3892); `export_products.py` reproduces the four CSV hydrographs and the rainfall series of `ida_sites_all.json` exactly from the HRRR file `rain_20210801_20210930.nc`. The wind series of the deposited JSON was extracted in 2025 from an earlier copy of the HRRR wind file that no longer exists; a re-export from the current `UVwind_20210801_20210930.nc` gives the same pattern (correlation 0.93) with hourly differences of up to 5 m/s.
+
 Requirements: Python 3 with numpy, pandas, xarray and netCDF4.
 
 `legacy/` holds the scripts that produced the deposited files before the chain above was consolidated (`export_unity_4pts.py` with hard-coded nodes, `extract_ida_sites_all.py` and `slice_forcing_window.py` for the JSON, `extract_sfh_bbox.py` from an earlier area-of-interest search, and `comsrv6_check_hrrr_rain.py`). They are kept for provenance only.
