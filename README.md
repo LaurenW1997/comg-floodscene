@@ -50,6 +50,7 @@ To use the scripts, create a Unity 6 URP project, add the packages in `manifest.
 ## Data
 
 - `data/hydrographs/ExpN_sfcheadsubrt_4pts.csv`: time (UTC) and ponded depth in mm at nodes (y, x) = (1345, 3891), (1345, 3892), (1346, 3891), (1346, 3892) of the 100 m WRF-Hydro routing grid. Exp1 full forcing, Exp2 wind removed, Exp3 precipitation removed, Exp4 both removed.
+- `data/hydrographs/Exp1_full_record_4pts.csv`: the same four nodes for Exp1 over the full simulation record, 25 August 00:00 to 5 September 00:00 UTC (265 hourly rows), exported with `export_products.py --start 2021-08-25T00:00 --end 2021-09-05T00:00`; it is the source of the per-node depths quoted in Section 5.2.2 of the paper.
 - `data/forcing/ida_sites_all.json`: hourly wind speed, wind direction (direction the wind blows towards), rainfall rate and free surface elevation at the site `new_orleans_french_quarter` over the same 97 hours. The Exp2 to Exp4 forcing is the Exp1 series with the removed component set to zero.
 - `data/stations/table4_stations.csv`: peak water level and its time at the thirteen validation stations for the four experiments. `table5_targetblock.csv`: peak mean depth at the target area. `aoi_topography.csv`: terrain height of the four anchor nodes. `targetblock_timeseries.csv`: hourly mean depth and elevation at the target area over the full record.
 
