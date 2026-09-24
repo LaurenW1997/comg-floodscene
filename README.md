@@ -17,17 +17,15 @@ data/stations/     station tables behind Tables 3 and 4 of the paper
 
 ## Preprocessing
 
-The scripts read the hindcast output on the model server and write the products that the runtime consumes. Paths at the top of each script point at the server directories used for the paper and have to be changed for another installation.
+Two scripts, run on the model server, reduce the hindcast to the exported files. Paths at the top of `RUN_ON_COMSRV6.md` are the ones used for the paper.
 
-- `extract_sfh_bbox.py` is the node selection step of Section 3.4. It takes the coordinate of the target area and two metric half-widths, converts them to grid index bounds, and cuts the area of interest out of the hourly output.
-- `export_unity_4pts.py` is the hydrograph export. It reads the merged ponded depth field of each experiment at four fixed anchor nodes, checks that they are land cells, cuts the 96 hour window from 00:00 UTC 29 August to 00:00 UTC 2 September 2021, and writes one CSV per experiment plus `metadata.json` with the node indices and coordinates.
-- `comsrv6_check_hrrr_rain.py` compares the rainfall series in the forcing JSON with the HRRR forcing file hour by hour.
+- `select_nodes.py` is the node selection script (Section 3.4, first step). It takes the coordinates of the target area (Lat0, Lon0) and two half-widths in meters (Dx, Dy), converts them to angular offsets by Eq. (1), and writes `aoi_nodes.json` with the grid index bounds and every node in that window, its land-sea mask and its terrain elevation.
+- `export_products.py` is the export script (steps 2 to 4). It checks that every selected node is a land cell, cuts the hourly output of each experiment to the 96 hour window, and writes one CSV hydrograph per experiment (ponded depth in mm at each node), the JSON forcing file (hourly wind speed, wind direction toward which the wind blows, and rainfall rate at the target area from the HRRR files, Eq. 2 and 3) and `metadata.json`.
+- `verify_products.py` compares a fresh export with the files deposited in `data/`.
 
-- `extract_four_runs.py` reads the same merged fields of the four experiments at the thirteen validation stations and at the anchor nodes and writes the station tables in `data/stations/` (peak level, peak timing and increment relative to Exp4 per station and at the target area).
-- `extract_ida_sites_all.py` is the forcing export (third and fourth steps of Section 3.4). At each site it takes the nearest ROMS grid point, reads the hourly free surface elevation and the HRRR rainfall rate and 10 m wind components, converts the wind to speed and the direction it blows towards (Eq. 2 and 3), and writes the full-record `ida_sites_all.json`.
-- `slice_forcing_window.py` cuts that JSON to the same 97 hourly rows as the hydrographs, so that the runtime advances both from one step counter.
+Requirements: Python 3 with numpy, pandas, xarray and netCDF4.
 
-Requirements: Python 3 with numpy, pandas, xarray, netCDF4 and tqdm (matplotlib and imageio only for the optional check plots).
+`legacy/` holds the scripts that produced the deposited files before the chain above was consolidated (`export_unity_4pts.py` with hard-coded nodes, `extract_ida_sites_all.py` and `slice_forcing_window.py` for the JSON, `extract_sfh_bbox.py` from an earlier area-of-interest search, and `comsrv6_check_hrrr_rain.py`). They are kept for provenance only.
 
 ## Unity runtime
 
