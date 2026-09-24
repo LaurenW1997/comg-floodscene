@@ -5,7 +5,7 @@ Paths are those recorded in the deposited metadata. Run from this directory.
 ```bash
 GRID=/home/ywan245/result_analysis/grid/levee-ed/100m_MS_USACE_Verified.nc
 BASE=/home/ywan245/result_analysis/nonlinear
-FORCING=/home/ywan245/HRRR/forcing_HRRR_2021     # rain_20210801_20210930.nc, UVwind_20210801_20210930.nc
+FORCING=/home/ywan245/HRRR/forcing_HRRR_FINAL    # must hold the full-month rain_20210801_20210930.nc and UVwind_20210801_20210930.nc
 
 # step 1: node selection (Eq. 1). Try the block centre first; --expect 2x2 fails if the window is not 2 by 2.
 python select_nodes.py --grid $GRID --lat0 29.9554 --lon0 -90.0691 --dx 80 --dy 80 --out aoi_nodes.json --expect 2x2

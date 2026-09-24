@@ -76,7 +76,9 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--nodes", required=True, help="aoi_nodes.json from select_nodes.py")
     p.add_argument("--run", action="append", required=True, help="NAME=DIR, repeat for Exp1..Exp4")
-    p.add_argument("--forcing-dir", required=True)
+    p.add_argument("--forcing-dir", default=None, help="directory holding rain_*.nc and UVwind_*.nc (HRRR)")
+    p.add_argument("--rain-file", default=None, help="explicit HRRR rain file (overrides --forcing-dir)")
+    p.add_argument("--wind-file", default=None, help="explicit HRRR UVwind file (overrides --forcing-dir)")
     p.add_argument("--start", default="2021-08-29T00:00"); p.add_argument("--end", default="2021-09-02T00:00")
     p.add_argument("--location-id", default="new_orleans_french_quarter")
     p.add_argument("--out", default="exported")
@@ -121,8 +123,23 @@ def main(argv=None):
 
     # ---- steps 3 and 4: forcing series at the target area and the JSON
     lat0, lon0 = sel["lat0"], sel["lon0"]
-    rain_ds = xr.open_dataset(os.path.join(a.forcing_dir, "rain_20210801_20210930.nc"), decode_times=False)
-    wind_ds = xr.open_dataset(os.path.join(a.forcing_dir, "UVwind_20210801_20210930.nc"), decode_times=False)
+    def pick(explicit, pattern):
+        if explicit:
+            return explicit
+        if not a.forcing_dir:
+            raise SystemExit("give --forcing-dir or --rain-file/--wind-file")
+        hits = sorted(glob.glob(os.path.join(a.forcing_dir, pattern)))
+        if len(hits) != 1:
+            raise SystemExit("expected one %s in %s, found %s" % (pattern, a.forcing_dir, hits or "none"))
+        return hits[0]
+    rain_file, wind_file = pick(a.rain_file, "rain_*.nc"), pick(a.wind_file, "UVwind_*.nc")
+    print("HRRR files:", rain_file, wind_file)
+    rain_ds = xr.open_dataset(rain_file, decode_times=False)
+    wind_ds = xr.open_dataset(wind_file, decode_times=False)
+    mjd0, mjd1 = ((pd.Timestamp(x).to_pydatetime().replace(tzinfo=timezone.utc) - MJD0).total_seconds() / 86400.0 for x in (t0, t1))
+    for nm, tv in (("rain", rain_ds["rain_time"].values), ("wind", wind_ds["wind_time"].values)):
+        if tv.min() > mjd0 + 1 / 48 or tv.max() < mjd1 - 1 / 48:
+            raise SystemExit("%s file covers MJD %.3f..%.3f but the window needs %.3f..%.3f; use the full-month files" % (nm, tv.min(), tv.max(), mjd0, mjd1))
     jr, ir = nearest_ij(rain_ds["lat"].values, rain_ds["lon"].values, lat0, lon0)
     jw, iw = nearest_ij(wind_ds["lat"].values, wind_ds["lon"].values, lat0, lon0)
     rain_time, wind_time = rain_ds["rain_time"].values, wind_ds["wind_time"].values
@@ -144,7 +161,7 @@ def main(argv=None):
     rain_ds.close(); wind_ds.close()
     site = {"id": a.location_id, "lat": lat0, "lon": lon0, **series,
             "grid_angle_deg": info[(yn, xn)].get("grid_angle_deg")}
-    out_json = {"metadata": {"runs": runs, "grid": sel["grid"], "forcing_dir": a.forcing_dir,
+    out_json = {"metadata": {"runs": runs, "grid": sel["grid"], "rain_file": rain_file, "wind_file": wind_file,
                              "created_utc": int(datetime.now(timezone.utc).timestamp()),
                              "time_window": {"start_utc": t0.isoformat(), "end_utc": t1.isoformat()},
                              "note": "97 hourly rows aligned 1:1 with Exp*_sfcheadsubrt_4pts.csv; zeta_m is the Exp1 value at the nearest node and is not used by the application; wind_dir_deg is the direction the wind blows toward"},
