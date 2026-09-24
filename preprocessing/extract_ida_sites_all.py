@@ -38,8 +38,8 @@ SITES = {
 # ---------------------------------------------------------------------------
 
 # time window
-START_TS = datetime(2021, 8, 28, 0, 0, 0, tzinfo=timezone.utc)
-END_TS = datetime(2021, 8, 31, 0, 0, 0, tzinfo=timezone.utc)
+START_TS = datetime(2021, 8, 25, 0, 0, 0, tzinfo=timezone.utc)
+END_TS = datetime(2021, 9, 5, 23, 0, 0, tzinfo=timezone.utc)
 
 MJD0 = datetime(1858, 11, 17, 0, 0, 0, tzinfo=timezone.utc)
 

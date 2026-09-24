@@ -61,7 +61,7 @@ public class HurricaneRainDriver : MonoBehaviour
 
     [Header("Wind")]
     [Tooltip("水平速度 = 风速 * 倍率. 13 m/s 风 * 0.8 = 10.6 m/s, 对 25 m/s 下落 => 约 23° 倾斜; 17 m/s 峰值风 => 29°")]
-    public float windForceMultiplier = 0.8f;
+    public float windForceMultiplier = 0.5f;
     [Tooltip("水面 _WaveScale 在风速达到 refWindSpeed 时取 waveScaleAtRefWind")]
     public float waveScaleAtRefWind = 0.05f;
     public float refWindSpeed = 15f;

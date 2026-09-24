@@ -27,7 +27,7 @@ The scripts read the hindcast output on the model server and write the products 
 - `extract_ida_sites_all.py` is the forcing export (third and fourth steps of Section 3.4). At each site it takes the nearest ROMS grid point, reads the hourly free surface elevation and the HRRR rainfall rate and 10 m wind components, converts the wind to speed and the direction it blows towards (Eq. 2 and 3), and writes the full-record `ida_sites_all.json`.
 - `slice_forcing_window.py` cuts that JSON to the same 97 hourly rows as the hydrographs, so that the runtime advances both from one step counter.
 
-Requirements: Python 3 with numpy, pandas, xarray and netCDF4.
+Requirements: Python 3 with numpy, pandas, xarray, netCDF4 and tqdm (matplotlib and imageio only for the optional check plots).
 
 ## Unity runtime
 
