@@ -21,6 +21,6 @@ python verify_products.py --new exported --ref ../data
 ```
 
 Expected: `select_nodes.py` prints the window y 1345..1346, x 3891..3892 with four land nodes, and
-`verify_products.py` prints ALL PASS. If the paper's intersection coordinates (29.9548, -90.0692) are
+`verify_products.py` prints PASS for the four CSV files, the JSON time axis and the rainfall series; the wind series is expected to FAIL against the deposited JSON (see the provenance note in the README: the deposited wind was extracted from an earlier copy of the HRRR wind file). If the paper's intersection coordinates (29.9548, -90.0692) are
 used as Lat0/Lon0 instead, a symmetric window of 100 m selects rows 1344 and 1345, one row south of
 the deposited nodes; report the printed window either way.
