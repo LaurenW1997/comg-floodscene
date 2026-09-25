@@ -64,6 +64,8 @@ public class HurricaneRainDriver : MonoBehaviour
     public float windForceMultiplier = 0.5f;
     [Tooltip("水面 _WaveScale 在风速达到 refWindSpeed 时取 waveScaleAtRefWind")]
     public float waveScaleAtRefWind = 0.05f;
+    [Tooltip("水面 _WaveSpeed 在风速达到 refWindSpeed 时取 waveSpeedAtRefWind (材质原值 -0.5); 无风时为 0")]
+    public float waveSpeedAtRefWind = -0.5f;
     public float refWindSpeed = 15f;
 
     // --- 内部 ---
@@ -71,6 +73,7 @@ public class HurricaneRainDriver : MonoBehaviour
     private int totalSteps;
     private MaterialPropertyBlock propBlock;
     private static readonly int WaveScaleID = Shader.PropertyToID("_WaveScale");
+    private static readonly int WaveSpeedID = Shader.PropertyToID("_WaveSpeed");
     private bool warnedMismatch = false;
 
     void Start()
@@ -199,9 +202,12 @@ public class HurricaneRainDriver : MonoBehaviour
     void ApplyWaves(float wind)
     {
         if (waterRenderer == null) return;
-        float scale = waveScaleAtRefWind * Mathf.Clamp01(wind / refWindSpeed);
+        float k = Mathf.Clamp01(wind / refWindSpeed);
+        float scale = waveScaleAtRefWind * k;
+        float speed = waveSpeedAtRefWind * k;   // still water in calm air, full scrolling at refWindSpeed
         waterRenderer.GetPropertyBlock(propBlock);
         propBlock.SetFloat(WaveScaleID, scale);
+        propBlock.SetFloat(WaveSpeedID, speed);
         waterRenderer.SetPropertyBlock(propBlock);
     }
 }
