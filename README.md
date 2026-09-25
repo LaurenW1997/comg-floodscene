@@ -40,6 +40,7 @@ Runtime scripts, in the order of the data path:
 - `FloodTextureController.cs` and `FloodDataToTexture.cs` synthesize the wetness mask on the street surface from the four nodal depths by inverse distance weighting (Eq. 5 and 6) and write it to the material each step.
 - `SpatialFloodVisualizer.cs` is an earlier per-vertex displacement of the water mesh from the same weights, kept for reference.
 - `HurricaneRainDriver.cs` reads `ida_sites_all.json`, selects the site by `siteId`, and sets the rain particle emission rate from the rainfall rate, the drop drift from the wind vector and the surface agitation from the wind speed, in step with `FloodLevelMover`.
+- `ScenarioSwitcher.cs` lets the user cycle through the four experiments inside the headset (a controller button, a pinch on visionOS, or the space key in the editor). It re-parses the chosen CSV, resets the water plane to the first hour and sets the rain driver's scenario; the JSON forcing file is shared.
 - `StormLightning.cs`, `StormAmbience.cs`, `SkyRotator.cs`, `SimpleStormCycle.cs` and `RainFollower.cs` are atmosphere and comfort helpers.
 - `EditorFlyCam.cs` and `FigureCapture.cs` are editor-only helpers for moving the camera and capturing the figure panels.
 
