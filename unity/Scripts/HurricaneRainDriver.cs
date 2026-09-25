@@ -66,6 +66,8 @@ public class HurricaneRainDriver : MonoBehaviour
     public float waveScaleAtRefWind = 0.05f;
     [Tooltip("水面 _WaveSpeed 在风速达到 refWindSpeed 时取 waveSpeedAtRefWind (材质原值 -0.5); 无风时为 0")]
     public float waveSpeedAtRefWind = -0.5f;
+    [Tooltip("水面法线贴图滚动速度 (Bitgem 图里的 _ScrollSpeed, 引用名 Vector1_244B0600, 材质原值 -0.15) 在 refWindSpeed 时的值; 无风时为 0")]
+    public float scrollSpeedAtRefWind = -0.15f;
     public float refWindSpeed = 15f;
 
     // --- 内部 ---
@@ -74,6 +76,7 @@ public class HurricaneRainDriver : MonoBehaviour
     private MaterialPropertyBlock propBlock;
     private static readonly int WaveScaleID = Shader.PropertyToID("_WaveScale");
     private static readonly int WaveSpeedID = Shader.PropertyToID("_WaveSpeed");
+    private static readonly int ScrollSpeedID = Shader.PropertyToID("Vector1_244B0600");   // _ScrollSpeed has no override reference name
     private bool warnedMismatch = false;
 
     void Start()
@@ -205,9 +208,11 @@ public class HurricaneRainDriver : MonoBehaviour
         float k = Mathf.Clamp01(wind / refWindSpeed);
         float scale = waveScaleAtRefWind * k;
         float speed = waveSpeedAtRefWind * k;   // still water in calm air, full scrolling at refWindSpeed
+        float scroll = scrollSpeedAtRefWind * k; // normal-map scroll of the water shader
         waterRenderer.GetPropertyBlock(propBlock);
         propBlock.SetFloat(WaveScaleID, scale);
         propBlock.SetFloat(WaveSpeedID, speed);
+        propBlock.SetFloat(ScrollSpeedID, scroll);
         waterRenderer.SetPropertyBlock(propBlock);
     }
 }
