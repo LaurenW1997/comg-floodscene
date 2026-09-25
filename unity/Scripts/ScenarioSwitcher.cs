@@ -2,20 +2,30 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
+#if UNITY_VISIONOS
+using Unity.PolySpatial.InputDevices;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.InputSystem.EnhancedTouch;
+using Touch = UnityEngine.InputSystem.EnhancedTouch.Touch;
+using TouchPhase = UnityEngine.InputSystem.TouchPhase;
+#endif
 
 /// <summary>
 /// Lets the user switch between the four forcing experiments inside the headset.
 /// Attach to the Rain Driver object and drag the four CSV files (Exp1..Exp4) in order.
-/// One press cycles to the next experiment: the CSV is re-parsed, the water plane is
+/// One trigger cycles to the next experiment: the CSV is re-parsed, the water plane is
 /// reset to the first hour, the rain driver takes the matching scenario and re-warms.
 /// The JSON forcing file is shared by all four experiments; the rain driver zeroes the
 /// removed component itself according to the scenario.
 ///
-/// Input (any of these):
-///   - keyboard key (editor), default Space
-///   - a controller button by control name, default "primaryButton" (A on the right
-///     Quest controller, X on the left), on any XR controller or gamepad
-///   - a touch or pinch: on visionOS the PolySpatial pinch arrives as a touch
+/// Triggers:
+///   - Meta Quest 2 (and any XR controller or gamepad): the button named in
+///     controllerButton, default "primaryButton" (A on the right controller, X on the left).
+///   - Apple Vision Pro: an indirect pinch while looking at the object assigned to
+///     pinchTarget (a sign with a collider). Pinches on anything else are ignored, so the
+///     user cannot switch by accident while looking around. If no target is assigned,
+///     any pinch switches.
+///   - Editor: the key in editorKey, default Space.
 /// </summary>
 public class ScenarioSwitcher : MonoBehaviour
 {
@@ -32,25 +42,30 @@ public class ScenarioSwitcher : MonoBehaviour
     public Key editorKey = Key.Space;
     [Tooltip("Control name on the controller, e.g. primaryButton (A/X) or secondaryButton (B/Y)")]
     public string controllerButton = "primaryButton";
-    [Tooltip("Also switch on a touch or pinch (visionOS pinch is delivered as a touch)")]
-    public bool useTouchOrPinch = true;
+    [Tooltip("Vision Pro: the object (with a collider) the user must look at and pinch. Leave empty to accept any pinch.")]
+    public Collider pinchTarget;
     public float debounceSeconds = 0.8f;
 
-    [Header("Optional on-screen label")]
-    public TextMesh label3D;
-    public UnityEngine.UI.Text labelUI;
+    [Header("Optional label (TextMeshPro 3D text, updated on every switch)")]
+    public TMPro.TMP_Text label;
 
     public int Current => index;
     private int index = 0;
     private float lastSwitch = -10f;
     private bool switching = false;
 
+    void OnEnable()
+    {
+#if UNITY_VISIONOS
+        EnhancedTouchSupport.Enable();
+#endif
+    }
+
     void Start()
     {
         if (parser == null) parser = FindFirstObjectByType<CSVParser>();
         if (mover == null) mover = FindFirstObjectByType<FloodLevelMover>();
         if (rainDriver == null) rainDriver = FindFirstObjectByType<HurricaneRainDriver>();
-        // start from whichever CSV the parser already holds
         for (int i = 0; i < csvFiles.Length; i++)
             if (csvFiles[i] != null && parser != null && parser.floodCsvFile == csvFiles[i]) { index = i; break; }
         if (rainDriver != null) rainDriver.scenario = (HurricaneRainDriver.Scenario)index;
@@ -78,11 +93,20 @@ public class ScenarioSwitcher : MonoBehaviour
                 if (b != null && b.wasPressedThisFrame) return true;
             }
         }
-        if (useTouchOrPinch)
+#if UNITY_VISIONOS
+        // PolySpatial delivers a pinch as a touch whose spatial pointer state names the object hit.
+        var touches = Touch.activeTouches;
+        for (int i = 0; i < touches.Count; i++)
         {
-            var ts = Touchscreen.current;
-            if (ts != null && ts.primaryTouch.press.wasPressedThisFrame) return true;
+            var t = touches[i];
+            if (t.phase != TouchPhase.Began) continue;
+            SpatialPointerState s = EnhancedSpatialPointerSupport.GetPointerState(t);
+            if (s.Kind != SpatialPointerKind.IndirectPinch && s.Kind != SpatialPointerKind.DirectPinch && s.Kind != SpatialPointerKind.Touch) continue;
+            if (pinchTarget == null) return true;
+            var hit = s.targetObject;
+            if (hit != null && (hit == pinchTarget.gameObject || hit.transform.IsChildOf(pinchTarget.transform))) return true;
         }
+#endif
         return false;
     }
 
@@ -116,7 +140,6 @@ public class ScenarioSwitcher : MonoBehaviour
     void ShowLabel()
     {
         string t = (index < labels.Length) ? labels[index] : ("Exp" + (index + 1));
-        if (label3D != null) label3D.text = t;
-        if (labelUI != null) labelUI.text = t;
+        if (label != null) label.text = t;
     }
 }
