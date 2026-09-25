@@ -64,10 +64,10 @@ public class HurricaneRainDriver : MonoBehaviour
     public float windForceMultiplier = 0.5f;
     [Tooltip("水面 _WaveScale 在风速达到 refWindSpeed 时取 waveScaleAtRefWind")]
     public float waveScaleAtRefWind = 0.05f;
-    [Tooltip("水面 _WaveSpeed 在风速达到 refWindSpeed 时取 waveSpeedAtRefWind (材质原值 -0.5); 无风时为 0")]
-    public float waveSpeedAtRefWind = -0.5f;
-    [Tooltip("水面法线贴图滚动速度 (Bitgem 图里的 _ScrollSpeed, 引用名 Vector1_244B0600, 材质原值 -0.15) 在 refWindSpeed 时的值; 无风时为 0")]
-    public float scrollSpeedAtRefWind = -0.15f;
+    [Tooltip("法线贴图强度 _BumpStrength (材质原值 0.8) 在 refWindSpeed 时的值; 无风时为 0, 水面变平")]
+    public float bumpStrengthAtRefWind = 0.8f;
+    [Tooltip("细节法线强度 _DetailStrength (材质原值 0.5) 在 refWindSpeed 时的值; 无风时为 0")]
+    public float detailStrengthAtRefWind = 0.5f;
     public float refWindSpeed = 15f;
 
     // --- 内部 ---
@@ -75,8 +75,8 @@ public class HurricaneRainDriver : MonoBehaviour
     private int totalSteps;
     private MaterialPropertyBlock propBlock;
     private static readonly int WaveScaleID = Shader.PropertyToID("_WaveScale");
-    private static readonly int WaveSpeedID = Shader.PropertyToID("_WaveSpeed");
-    private static readonly int ScrollSpeedID = Shader.PropertyToID("Vector1_244B0600");   // _ScrollSpeed has no override reference name
+    private static readonly int BumpStrengthID = Shader.PropertyToID("Vector1_B9F56378");     // _BumpStrength (no override reference name)
+    private static readonly int DetailStrengthID = Shader.PropertyToID("Vector1_46E42935");   // _DetailStrength (no override reference name)
     private bool warnedMismatch = false;
 
     void Start()
@@ -207,12 +207,14 @@ public class HurricaneRainDriver : MonoBehaviour
         if (waterRenderer == null) return;
         float k = Mathf.Clamp01(wind / refWindSpeed);
         float scale = waveScaleAtRefWind * k;
-        float speed = waveSpeedAtRefWind * k;   // still water in calm air, full scrolling at refWindSpeed
-        float scroll = scrollSpeedAtRefWind * k; // normal-map scroll of the water shader
+        // Speeds stay constant: the shader scrolls by time x speed, so a changing speed makes the
+        // pattern jump back and forth. Calm water is obtained by flattening the normal detail instead.
+        float bump = bumpStrengthAtRefWind * k;
+        float detail = detailStrengthAtRefWind * k;
         waterRenderer.GetPropertyBlock(propBlock);
         propBlock.SetFloat(WaveScaleID, scale);
-        propBlock.SetFloat(WaveSpeedID, speed);
-        propBlock.SetFloat(ScrollSpeedID, scroll);
+        propBlock.SetFloat(BumpStrengthID, bump);
+        propBlock.SetFloat(DetailStrengthID, detail);
         waterRenderer.SetPropertyBlock(propBlock);
     }
 }
