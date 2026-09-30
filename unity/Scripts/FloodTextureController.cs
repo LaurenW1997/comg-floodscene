@@ -24,6 +24,23 @@ public class FloodTextureController : MonoBehaviour
     [Tooltip("水深达到多少米算全湿？建议 0.01 (1cm)")]
     public float fullWetDepth = 0.01f;
 
+    [Header("3b. LevelPool: 水边过渡和雨后路面")]
+    [Tooltip("水面还在路面以下这么多 (m) 时路面就开始变湿, 水边线前方出现一条渐湿带")]
+    public float fringeDepth = 0.02f;
+    [Tooltip("有雨的情景 (Exp1, Exp2) 里路面始终的光泽度 0..1. 窗口开始前 25 到 28 日已有降雨, 路面不是干的.")]
+    [Range(0f, 1f)] public float dampBase = 0.5f;
+    [Tooltip("近期雨量达到 rainForFullDamp 时路面的光泽度 0..1")]
+    [Range(0f, 1f)] public float dampAfterRain = 0.8f;
+    [Tooltip("近期雨量 (mm, 按半衰期衰减的累计) 达到此值时取 dampAfterRain")]
+    public float rainForFullDamp = 10f;
+    [Tooltip("近期雨量的半衰期 (小时), 雨停后路面按这个速度回到 dampBase")]
+    public float dampHalfLifeHours = 12f;
+    [Tooltip("Road_Ida shader graph 里掩膜的指数和增益: smoothness = clamp(mask^power × gain). 改了 shader 才需要动.")]
+    public float shaderMaskPower = 9.43f;
+    public float shaderMaskGain = 4.4f;
+    [Tooltip("留空自动查找. 提供情景开关和雨强序列.")]
+    public HurricaneRainDriver rainDriver;
+
     [Header("4. Sync (留空则自动查找 FloodLevelMover)")]
     [Tooltip("掩膜的小时步、插值系数和 freeze 全部跟随水面 (FloodLevelMover), 与 HurricaneRainDriver 同一个步计数器. 找不到时才退回下面的独立计时器.")]
     public FloodLevelMover floodMover;
@@ -48,9 +65,19 @@ public class FloodTextureController : MonoBehaviour
     private List<AnchorPoint> anchorPoints;
     private bool isInitialized = false;
 
+    // LevelPool: 每个像素对四个节点的双线性权重 (与水面同一个水深场), 初始化时算一次
+    private float[] poolWeights;                // 每个像素 4 个
+    private float[] poolNoise;
+    private int poolLayoutVersion = -1;
+    private readonly float[] cornerHeights = new float[4];
+    private readonly float[] tmpWeights = new float[4];
+    private float[] recentRain;                 // 每个时间步的近期雨量 (mm)
+    private float recentRainHalfLife = -1f;
+
     void Start()
     {
         if (floodMover == null) floodMover = FindFirstObjectByType<FloodLevelMover>();
+        if (rainDriver == null) rainDriver = FindFirstObjectByType<HurricaneRainDriver>();
 
         // 1. 初始化 PropertyBlock (Vision Pro 专用)
         propBlock = new MaterialPropertyBlock();
@@ -90,7 +117,8 @@ public class FloodTextureController : MonoBehaviour
             currentIndex = Mathf.Clamp(floodMover.CurrentIndex, 0, totalSteps - 1);
             nextIndex = Mathf.Clamp(floodMover.NextIndex, 0, totalSteps - 1);
             lerpTimer = floodMover.LerpT;
-            UpdateTexturePhysics();
+            if (floodMover.LevelPoolActive) UpdateTextureLevelPool();
+            else UpdateTexturePhysics();
             return;
         }
 
@@ -173,6 +201,126 @@ public class FloodTextureController : MonoBehaviour
                 }
             }
         }
+    }
+
+    // --- LevelPool: 掩膜像素 → 路面 UV → 世界坐标 → 水面平面上的双线性权重 ---
+    // 路面材质用路面网格的 UV0 采样掩膜, 所以先从路面网格找出 UV (0,0), (1,0), (0,1) 三个角的世界位置.
+    bool TryGetRoadUvFrame(out Vector3 p00, out Vector3 du, out Vector3 dv)
+    {
+        p00 = du = dv = Vector3.zero;
+        MeshFilter mf = roadRenderer != null ? roadRenderer.GetComponent<MeshFilter>() : null;
+        Mesh mesh = mf != null ? mf.sharedMesh : null;
+        if (mesh == null || !mesh.isReadable) return false;
+        Vector3[] verts = mesh.vertices;
+        Vector2[] uvs = mesh.uv;
+        if (uvs == null || uvs.Length != verts.Length || verts.Length < 3) return false;
+
+        int i00 = -1, i10 = -1, i01 = -1;
+        float d00 = float.MaxValue, d10 = float.MaxValue, d01 = float.MaxValue;
+        for (int i = 0; i < uvs.Length; i++)
+        {
+            float a = (uvs[i] - new Vector2(0f, 0f)).sqrMagnitude;
+            float b = (uvs[i] - new Vector2(1f, 0f)).sqrMagnitude;
+            float c = (uvs[i] - new Vector2(0f, 1f)).sqrMagnitude;
+            if (a < d00) { d00 = a; i00 = i; }
+            if (b < d10) { d10 = b; i10 = i; }
+            if (c < d01) { d01 = c; i01 = i; }
+        }
+        const float tol = 1e-4f;                           // UV 必须真的铺满 0..1
+        if (d00 > tol || d10 > tol || d01 > tol) return false;
+
+        Transform tr = roadRenderer.transform;
+        p00 = tr.TransformPoint(verts[i00]);
+        du = tr.TransformPoint(verts[i10]) - p00;
+        dv = tr.TransformPoint(verts[i01]) - p00;
+        return true;
+    }
+
+    void PrecomputePoolWeights()
+    {
+        Vector3 p00, du, dv;
+        bool haveFrame = TryGetRoadUvFrame(out p00, out du, out dv);
+        if (haveFrame)
+            Debug.Log($"[FloodTexture] 掩膜随路面 UV 对位: UV(0,0) 在世界 ({p00.x:F1}, {p00.z:F1}), u 轴 ({du.x:F1}, {du.z:F1}), v 轴 ({dv.x:F1}, {dv.z:F1})");
+        else
+            Debug.LogWarning("[FloodTexture] 读不到路面网格的 UV, 假设掩膜正好铺在水面平面上 (u 沿 +x, v 沿 +z).");
+
+        int pixelCount = resolution * resolution;
+        poolWeights = new float[pixelCount * 4];
+        poolNoise = new float[pixelCount];
+        for (int y = 0; y < resolution; y++)
+        {
+            for (int x = 0; x < resolution; x++)
+            {
+                float u = (x + 0.5f) / resolution;
+                float v = (y + 0.5f) / resolution;
+                Vector3 world = haveFrame ? p00 + u * du + v * dv : floodMover.FootprintWorld(u, v);
+                int i = y * resolution + x;
+                floodMover.WeightsAtWorld(world, tmpWeights);
+                for (int k = 0; k < 4; k++) poolWeights[i * 4 + k] = tmpWeights[k];
+                poolNoise[i] = floodMover.SurfaceNoise(world, tmpWeights);
+            }
+        }
+        poolLayoutVersion = floodMover.LayoutVersion;
+    }
+
+    // 有雨的情景里路面的光泽度: 基础值 + 近期雨量. 无雨的情景 (Exp3, Exp4) 为 0.
+    float RainGloss()
+    {
+        if (rainDriver == null || !rainDriver.RainOn) return 0f;
+        int steps = rainDriver.ForcingSteps;
+        if (steps <= 0) return dampBase;
+        if (recentRain == null || recentRain.Length != steps || recentRainHalfLife != dampHalfLifeHours)
+        {
+            recentRain = new float[steps];
+            float decay = Mathf.Pow(0.5f, 1f / Mathf.Max(0.1f, dampHalfLifeHours));
+            float acc = 0f;
+            for (int i = 0; i < steps; i++) { acc = acc * decay + rainDriver.RainAt(i); recentRain[i] = acc; }
+            recentRainHalfLife = dampHalfLifeHours;
+        }
+        float r = Mathf.Lerp(recentRain[Mathf.Clamp(currentIndex, 0, steps - 1)], recentRain[Mathf.Clamp(nextIndex, 0, steps - 1)], lerpTimer);
+        return Mathf.Lerp(dampBase, Mathf.Max(dampBase, dampAfterRain), Mathf.Clamp01(r / Mathf.Max(0.01f, rainForFullDamp)));
+    }
+
+    // 光泽度 0..1 → 写进贴图的掩膜值, 抵消 shader 里的 mask^power × gain.
+    // 贴图是 sRGB 的, Linear 色彩空间下采样时会先做 sRGB → linear, 所以这里再反过来编码一次.
+    float GlossToMask(float gloss)
+    {
+        if (gloss >= 1f) return 1f;
+        if (gloss <= 0f) return 0f;
+        float m = Mathf.Pow(gloss / Mathf.Max(0.01f, shaderMaskGain), 1f / Mathf.Max(0.01f, shaderMaskPower));
+        return QualitySettings.activeColorSpace == ColorSpace.Linear ? Mathf.LinearToGammaSpace(m) : m;
+    }
+
+    // --- 每一帧更新贴图 (LevelPool): 水深 = 水面相对街面的高度, 与 FloodLevelMover 的水面是同一个场 ---
+    void UpdateTextureLevelPool()
+    {
+        if (poolWeights == null || poolLayoutVersion != floodMover.LayoutVersion) PrecomputePoolWeights();
+        bool anyWet = floodMover.GetCornerHeights(cornerHeights);
+        float rainGloss = RainGloss();
+        float rainMask = GlossToMask(rainGloss);
+
+        int pixelCount = pixelColors.Length;
+        for (int i = 0; i < pixelCount; i++)
+        {
+            float mask = rainMask;
+            if (anyWet)
+            {
+                int o = i * 4;
+                float h = poolWeights[o] * cornerHeights[0] + poolWeights[o + 1] * cornerHeights[1]
+                        + poolWeights[o + 2] * cornerHeights[2] + poolWeights[o + 3] * cornerHeights[3];
+                h = floodMover.PerturbedHeight(h, poolNoise[i]);
+                // 水面在路面以下 fringeDepth 处开始变湿, 水深 fullWetDepth 处全湿
+                float poolGloss = Mathf.InverseLerp(-fringeDepth, fullWetDepth, h);
+                if (poolGloss > rainGloss) mask = GlossToMask(poolGloss);
+            }
+            pixelColors[i] = new Color(mask, 0, 0, 1);
+        }
+
+        floodTexture.SetPixels(pixelColors);
+        floodTexture.Apply();
+
+        UpdateMaterial();
     }
 
     // --- 每一帧更新贴图 ---

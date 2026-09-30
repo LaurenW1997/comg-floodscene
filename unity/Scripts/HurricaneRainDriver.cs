@@ -79,6 +79,17 @@ public class HurricaneRainDriver : MonoBehaviour
     private static readonly int DetailStrengthID = Shader.PropertyToID("Vector1_46E42935");   // _DetailStrength (no override reference name)
     private bool warnedMismatch = false;
 
+    /// <summary>当前场景有没有雨 (R1, R2).</summary>
+    public bool RainOn => scenario == Scenario.R1_Full || scenario == Scenario.R2_NoWind;
+    /// <summary>JSON 里的时间步数, 数据没加载时为 0.</summary>
+    public int ForcingSteps => site == null ? 0 : totalSteps;
+    /// <summary>第 step 小时的雨强 (mm/h), 不看场景开关.</summary>
+    public float RainAt(int step)
+    {
+        if (site == null || site.rain_mm_h == null || site.rain_mm_h.Count == 0) return 0f;
+        return site.rain_mm_h[Mathf.Clamp(step, 0, site.rain_mm_h.Count - 1)];
+    }
+
     void Start()
     {
         if (floodMover == null) floodMover = FindFirstObjectByType<FloodLevelMover>();
