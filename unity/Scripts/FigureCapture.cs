@@ -30,6 +30,8 @@ public class FigureCapture : MonoBehaviour
     public HurricaneRainDriver rainDriver;
     [Tooltip("场景里的情景牌子 (Scenario Sign) 由它更新文字; 留空自动找, 没有也行")]
     public ScenarioSwitcher switcher;
+    [Tooltip("截图时隐藏情景牌子. 图里每一行已经标了实验名, 牌子挡在街道中间.")]
+    public bool hideSign = true;
 
     private static readonly string[] CsvPaths = {
         "Assets/Flood Data/Exp1_sfcheadsubrt_4pts.csv",
@@ -65,6 +67,15 @@ public class FigureCapture : MonoBehaviour
         Directory.CreateDirectory(outputDir);
         Debug.Log($"[FigureCapture] 开始, 输出到 {outputDir}");
 
+        GameObject sign = null;
+        if (hideSign && switcher != null)
+        {
+            if (switcher.pinchTarget != null) sign = switcher.pinchTarget.gameObject;
+            else if (switcher.label != null) sign = switcher.label.gameObject;
+            if (sign != null && !sign.activeSelf) sign = null;      // 本来就关着的不管
+            if (sign != null) sign.SetActive(false);
+        }
+
         foreach (int step in steps)
         {
             for (int r = 0; r < 4; r++)
@@ -95,6 +106,7 @@ public class FigureCapture : MonoBehaviour
                 yield return new WaitForSeconds(1.0f);   // 让上一张写完
             }
         }
+        if (sign != null) sign.SetActive(true);
         Debug.Log("[FigureCapture] 完成 8 张");
         running = false;
 #else

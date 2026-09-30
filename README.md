@@ -44,7 +44,7 @@ Runtime scripts, in the order of the data path:
 - `StormLightning.cs`, `StormAmbience.cs`, `SkyRotator.cs`, `SimpleStormCycle.cs` and `RainFollower.cs` are atmosphere and comfort helpers.
 - `EditorFlyCam.cs` and `FigureCapture.cs` are editor-only helpers for moving the camera and capturing the figure panels.
 
-`unity/Editor/StreetReliefReport.cs` reports the relief of the street surface inside the 100 m by 100 m area (used for the rigid-plane discussion in the paper). `MeshBaker.cs` bakes the rain rod mesh.
+`unity/Editor/StreetReliefReport.cs` reports the relief of the street surface inside the 100 m by 100 m area (used for the rigid-plane discussion in the paper). `MeshBaker.cs` bakes the rain rod mesh. `ScenarioSignStyler.cs` (menu Chapter3, Restyle scenario sign) gives the in-scene sign that `ScenarioSwitcher` updates a rounded translucent panel and a two-line label at one font size for all four experiments.
 
 To use the scripts, create a Unity 6 URP project, add the packages in `manifest.json`, copy `unity/Scripts`, `unity/Editor` and `unity/Shaders` into `Assets`, put the files of `data/hydrographs` and `data/forcing` under `Assets/Flood Data`, and attach `FloodLevelMover`, `FloodTextureController` and `HurricaneRainDriver` to the water plane, the street surface and the rain emitter of your own scene. The scripts drive any street geometry that carries the `Road_Ida` material.
 
