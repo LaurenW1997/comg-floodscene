@@ -28,6 +28,8 @@ public class FigureCapture : MonoBehaviour
     public CSVParser parser;
     public FloodLevelMover mover;
     public HurricaneRainDriver rainDriver;
+    [Tooltip("场景里的情景牌子 (Scenario Sign) 由它更新文字; 留空自动找, 没有也行")]
+    public ScenarioSwitcher switcher;
 
     private static readonly string[] CsvPaths = {
         "Assets/Flood Data/Exp1_sfcheadsubrt_4pts.csv",
@@ -47,6 +49,7 @@ public class FigureCapture : MonoBehaviour
         if (parser == null) parser = FindFirstObjectByType<CSVParser>();
         if (mover == null) mover = FindFirstObjectByType<FloodLevelMover>();
         if (rainDriver == null) rainDriver = FindFirstObjectByType<HurricaneRainDriver>();
+        if (switcher == null) switcher = FindFirstObjectByType<ScenarioSwitcher>();
     }
 
     void Update()
@@ -76,6 +79,7 @@ public class FigureCapture : MonoBehaviour
                 mover.freezeStep = step;
                 mover.Reinitialize();
                 rainDriver.scenario = Scenarios[r];
+                if (switcher != null) switcher.SetCurrent(r);   // 牌子上的文字跟着换
 
                 // 2. 等水位脚本初始化并移动到位, 再按新场景预热雨
                 yield return null;

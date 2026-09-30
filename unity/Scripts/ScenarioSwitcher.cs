@@ -110,6 +110,14 @@ public class ScenarioSwitcher : MonoBehaviour
         return false;
     }
 
+    /// <summary>Record experiment i as the current one and update the label, without touching the data.
+    /// For scripts that switch the data themselves (FigureCapture).</summary>
+    public void SetCurrent(int i)
+    {
+        index = Mathf.Clamp(i, 0, Mathf.Max(0, labels.Length - 1));
+        ShowLabel();
+    }
+
     /// <summary>Cycle to the next experiment.</summary>
     public void Next() { Select((index + 1) % Mathf.Max(1, csvFiles.Length)); }
 
