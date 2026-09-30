@@ -123,7 +123,8 @@ public class HurricaneRainDriver : MonoBehaviour
     public void ReprewarmNow()
     {
         if (site == null || floodMover == null) return;
-        int step0 = floodMover.freeze ? Mathf.Clamp(floodMover.freezeStep, 0, totalSteps - 1) : 0;
+        // 冻结时用冻结的小时; 否则用当前播放到的小时 (刚进 Play 时是 0, 切换情景时保持不变)
+        int step0 = Mathf.Clamp(floodMover.freeze ? floodMover.freezeStep : floodMover.CurrentIndex, 0, totalSteps - 1);
         ApplyStep(step0, step0, 0f);
         foreach (var ps in rainSystems)
         {

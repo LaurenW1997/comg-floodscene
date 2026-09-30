@@ -13,8 +13,8 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 /// <summary>
 /// Lets the user switch between the four forcing experiments inside the headset.
 /// Attach to the Rain Driver object and drag the four CSV files (Exp1..Exp4) in order.
-/// One trigger cycles to the next experiment: the CSV is re-parsed, the water plane is
-/// reset to the first hour, the rain driver takes the matching scenario and re-warms.
+/// One trigger cycles to the next experiment: the CSV is re-parsed, the playback keeps its
+/// current hour, the rain driver takes the matching scenario and re-warms.
 /// The JSON forcing file is shared by all four experiments; the rain driver zeroes the
 /// removed component itself according to the scenario.
 ///
@@ -135,7 +135,7 @@ public class ScenarioSwitcher : MonoBehaviour
         index = i; lastSwitch = Time.time;
         parser.floodCsvFile = csvFiles[i];
         parser.ParseData();                       // replaces the anchor series in place
-        mover.Reinitialize();                     // water plane back to hour 0 of the new file
+        mover.ReloadData();                       // new series, same hour of the window
         rainDriver.scenario = (HurricaneRainDriver.Scenario)i;
         yield return null;                        // let the mover initialise on the new data
         yield return null;

@@ -164,9 +164,17 @@ public class FloodLevelMover : MonoBehaviour
         currentIndex = 0; nextIndex = 1; lerpTimer = 0f;
     }
 
+    /// <summary>换了 CSV 之后调用: 重新读入节点序列, 播放位置 (当前小时) 保持不变. 情景切换用这个.</summary>
+    public void ReloadData()
+    {
+        isInitialized = false;
+    }
+
     void InitializeBaseLevel()
     {
         anchorPoints = dataParser.floodData.anchorPoints;
+        int steps = dataParser.floodData.totalTimeSteps;
+        if (steps > 0) { currentIndex %= steps; nextIndex %= steps; }   // 新文件更短时不越界
         
         // 默认: 无偏移, 水面 = 模型均值深度 (Eq. 4 中 E_datum = 0). 与掩膜 (groundElevation = 0) 同一基准.
         calculatedGroundElevation = groundOffset;
