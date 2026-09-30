@@ -13,13 +13,13 @@ public class FloodLevelMover : MonoBehaviour
     public float dataUnitScale = 1.0f;
     
     [Header("3. Datum (Eq. 4)")]
-    [Tooltip("水面高度 = 四节点平均水深 × dataUnitScale − groundOffset. 默认 0: 渲染水面直接等于模型均值深度, 与湿度掩膜同一基准.")]
+    [Tooltip("街面基准偏移 (m). 默认 0: 水面高度直接以街面为零点, 与湿度掩膜同一基准. MeanPlane 模式下水面高度 = 四节点平均水深 × dataUnitScale − groundOffset.")]
     public float groundOffset = 0f;
 
-    [Tooltip("平均水深低于此值 (m) 时隐藏水面, 避免水面与路面重合闪烁. Exp3/Exp4 全程为 0 即全程隐藏.")]
+    [Tooltip("水深低于此值 (m) 时隐藏水面 (LevelPool 看四个节点里最深的, MeanPlane 看平均), 避免水面与路面重合闪烁. Exp3/Exp4 全程为 0 即全程隐藏.")]
     public float hideBelowDepth = 0.005f;
 
-    [Tooltip("旧行为 (2026-09-22 前): 另减去首帧均值 + startDepthOffset, 会让水面比模型均值低约 3 cm. 仅作对比, 默认关.")]
+    [Tooltip("旧行为 (2026-09-22 前, 只影响 MeanPlane 模式): 另减去首帧均值 + startDepthOffset, 会让水面比模型均值低约 3 cm. 仅作对比, 默认关.")]
     public bool subtractStartLevel = false;
     public float startDepthOffset = 0.02f;
 
@@ -176,7 +176,7 @@ public class FloodLevelMover : MonoBehaviour
         int steps = dataParser.floodData.totalTimeSteps;
         if (steps > 0) { currentIndex %= steps; nextIndex %= steps; }   // 新文件更短时不越界
         
-        // 默认: 无偏移, 水面 = 模型均值深度 (Eq. 4 中 E_datum = 0). 与掩膜 (groundElevation = 0) 同一基准.
+        // 默认: 无偏移, 街面就是零点, 与掩膜 (groundElevation = 0) 同一基准.
         calculatedGroundElevation = groundOffset;
         if (subtractStartLevel)
         {
