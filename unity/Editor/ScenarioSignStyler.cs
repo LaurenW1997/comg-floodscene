@@ -15,7 +15,7 @@ using UnityEngine.Rendering;
 /// </summary>
 public static class ScenarioSignStyler
 {
-    const float Width = 0.64f, Height = 0.34f, Radius = 0.06f;      // metres
+    const float Width = 0.64f, Height = 0.40f, Radius = 0.06f;      // metres
     const string MeshPath = "Assets/Mat_files/ScenarioSignPanel_mesh.asset";
     const string MatPath = "Assets/Mat_files/ScenarioSignPanel.mat";
     static readonly Vector3 DefaultPosition = new Vector3(0.5f, 1.3f, 1.8f);
@@ -115,7 +115,7 @@ public static class ScenarioSignStyler
         info.followCamera = GameObject.Find("Right Hand Move") != null;
 
         // font size: the longest composed text must fit
-        string sample = $"\n<size={info.detailSize}>30 Aug 2021, 00:00 UTC</size>\n<size={info.detailSize}>water depth here 0.46 m</size>\n<size={info.captionSize}><color=#A8B8C8>{info.caption}</color></size>";
+        string sample = $"\n<size={info.detailSize}>30 Aug 2021, 00:00 UTC</size>\n<size={info.detailSize}>rain 34.6 mm/h, wind 13.3 m/s</size>\n<size={info.detailSize}>no standing water here</size>\n<size={info.captionSize}><color=#A8B8C8>{info.caption}</color></size>";
         float size = float.MaxValue;
         label.enableAutoSizing = true; label.fontSizeMin = 1f; label.fontSizeMax = 72f;
         foreach (var t in labels) { label.text = t + sample; label.ForceMeshUpdate(); size = Mathf.Min(size, label.fontSize); }

@@ -15,10 +15,12 @@ public class SceneInfoPanel : MonoBehaviour
     public TMP_Text text;
     public ScenarioSwitcher switcher;
     public FloodLevelMover mover;
+    public HurricaneRainDriver rainDriver;
 
     [Header("Lines")]
     public bool showTime = true;
     public bool showDepth = true;
+    public bool showForcing = true;
     [TextArea] public string caption = "Modeled depth from a simulation without municipal drainage";
     [Tooltip("Rich-text size of the time and depth lines relative to the experiment name")]
     public string detailSize = "55%";
@@ -38,6 +40,7 @@ public class SceneInfoPanel : MonoBehaviour
         if (text == null) text = GetComponentInChildren<TMP_Text>(true);
         if (switcher == null) switcher = FindFirstObjectByType<ScenarioSwitcher>();
         if (mover == null) mover = FindFirstObjectByType<FloodLevelMover>();
+        if (rainDriver == null) rainDriver = FindFirstObjectByType<HurricaneRainDriver>();
         cfg = FloodSceneConfig.Instance;
     }
 
@@ -58,6 +61,16 @@ public class SceneInfoPanel : MonoBehaviour
             int i = Mathf.Clamp(mover.CurrentIndex, 0, cfg.Export.time_utc.Length - 1);
             var t = DateTimeOffset.FromUnixTimeSeconds(cfg.Export.time_utc[i]).UtcDateTime;
             line += $"\n<size={detailSize}>{t:d MMM yyyy, HH:00} UTC</size>";
+        }
+        if (showForcing && mover != null && mover.IsInitialized && cfg != null && cfg.Loaded && cfg.Export.rain_mm_h != null && cfg.Export.rain_mm_h.Length > 0)
+        {
+            int n = cfg.Export.rain_mm_h.Length;
+            int i0 = Mathf.Clamp(mover.CurrentIndex, 0, n - 1), i1 = Mathf.Clamp(mover.NextIndex, 0, n - 1);
+            float rain = Mathf.Lerp(cfg.Export.rain_mm_h[i0], cfg.Export.rain_mm_h[i1], mover.LerpT);
+            float wind = Mathf.Lerp(cfg.Export.wind_speed_mps[i0], cfg.Export.wind_speed_mps[i1], mover.LerpT);
+            if (rainDriver != null && !rainDriver.RainOn) rain = 0f;
+            if (rainDriver != null && !rainDriver.WindOn) wind = 0f;
+            line += $"\n<size={detailSize}>rain {rain:F1} mm/h, wind {wind:F1} m/s</size>";
         }
         if (showDepth && mover != null && mover.SurfaceReady && cam != null)
         {
