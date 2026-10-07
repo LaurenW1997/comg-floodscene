@@ -226,6 +226,14 @@ public class FloodLevelMover : MonoBehaviour
     }
     public int NodeCount => nodeCount;
 
+    /// <summary>Height of the water surface above the street (m) at a scene position, for the current hour; negative below the street.</summary>
+    public float HeightAtWorld(Vector3 world)
+    {
+        if (!SurfaceReady || nodeHeights == null) return 0f;
+        float m = cfg.CellWeightsAtWorld(world, tmpIdx, tmpW);
+        return HeightAt(tmpIdx, tmpW, SurfaceNoise(world, m), 1f - m * m);
+    }
+
     void MoveSurface()
     {
         if (layoutDirty) BuildSurfaceMesh();
