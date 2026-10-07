@@ -62,7 +62,7 @@ public class SceneInfoPanel : MonoBehaviour
         if (showDepth && mover != null && mover.SurfaceReady && cam != null)
         {
             float h = mover.HeightAtWorld(cam.transform.position);
-            line += $"\n<size={detailSize}>" + (mover.SurfaceVisible && h > 0.005f ? $"water depth here {h:F2} m" : "dry here") + "</size>";
+            line += $"\n<size={detailSize}>" + (mover.SurfaceVisible && h > 0.005f ? $"water depth here {h:F2} m" : "no standing water here") + "</size>";
         }
         if (!string.IsNullOrEmpty(caption)) line += $"\n<size={captionSize}><color=#A8B8C8>{caption}</color></size>";
         return line;
