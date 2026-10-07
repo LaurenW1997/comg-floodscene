@@ -1,0 +1,60 @@
+{
+  "schema": "floodscene-config-1",
+  "location_id": "new_orleans_french_quarter",
+  "description": "Block at Bourbon Street and Iberville Street, French Quarter, New Orleans, Louisiana",
+  "target": {"lat": 29.9554, "lon": -90.0691, "note": "centre of the block; the Bourbon and Iberville intersection is at 29.9548 N, 90.0692 W"},
+  "aoi": {"rows": 2, "cols": 2},
+  "model": {
+    "grid_file": "/home/ywan245/result_analysis/grid/levee-ed/100m_MS_USACE_Verified.nc",
+    "grid_rows": 2680,
+    "grid_cols": 5510,
+    "lat_var": "lat_rho",
+    "lon_var": "lon_rho",
+    "mask_var": "mask_rho",
+    "depth_var": "h",
+    "land_mask_value": 0,
+    "water_level_var": "zeta_combined",
+    "water_level_unit": "m",
+    "hourly_file_suffix": "_zeta_combined.nc",
+    "land_quantity": "ponded depth above the WRF-Hydro terrain surface",
+    "ocean_quantity": "free-surface elevation on the model datum",
+    "vertical_datum": "NAVD88"
+  },
+  "forcing": {
+    "rain_file": "/home/ywan245/HRRR/forcing_HRRR_FINAL/rain_20210801_20210930.nc",
+    "wind_file": "/home/ywan245/HRRR/forcing_HRRR_FINAL/UVwind_20210801_20210930.nc",
+    "rain_var": "rain",
+    "rain_time_var": "rain_time",
+    "rain_unit": "kg m-2 s-1",
+    "u_var": "Uwind",
+    "v_var": "Vwind",
+    "wind_time_var": "wind_time",
+    "on_model_grid": false,
+    "source": "HRRR, 3 km, hourly; nearest cell to the target coordinates"
+  },
+  "window": {"start_utc": "2021-08-29T00:00", "end_utc": "2021-09-02T00:00", "step_hours": 1},
+  "experiments": [
+    {"name": "Exp1", "label": "full forcing", "run_dir": "/home/ywan245/result_analysis/nonlinear/0302_HOT_Mississippi_combine_USACE_Verified_Manning_0.028", "rain": true, "wind": true},
+    {"name": "Exp2", "label": "wind removed", "run_dir": "/home/ywan245/result_analysis/nonlinear/Exp2_nowind", "rain": true, "wind": false},
+    {"name": "Exp3", "label": "precipitation removed", "run_dir": "/home/ywan245/result_analysis/nonlinear/Exp3_norain", "rain": false, "wind": true},
+    {"name": "Exp4", "label": "both removed", "run_dir": "/home/ywan245/result_analysis/nonlinear/Exp4_riveronly", "rain": false, "wind": false}
+  ],
+  "export": {
+    "depth_unit": "mm",
+    "depth_decimals": 1,
+    "hydrograph_file": "{name}_hydrographs.csv",
+    "forcing_file": "{location_id}_forcing.json"
+  },
+  "scene": {
+    "origin_lat": 29.9553833,
+    "origin_lon": -90.0690994,
+    "origin_xz": [0.0, 0.0],
+    "scale": 1.0,
+    "rotation_deg": 0.0,
+    "mask_resolution": 100,
+    "loop_minutes": 3.0,
+    "perturbation_amplitude_m": 0.025,
+    "perturbation_scale_m": 12.0,
+    "note": "origin is the centroid of the area of interest; grid east maps to scene +x and grid north to scene +z, rotated by rotation_deg about +y and scaled by scale; the four nodes of the 2 x 2 block fall at about (+-50, +-50) m"
+  }
+}

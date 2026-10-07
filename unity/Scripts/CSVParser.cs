@@ -1,100 +1,84 @@
 using UnityEngine;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System;
+using System.Globalization;
 
+/// <summary>
+/// Reads a hydrograph CSV (time, one column per anchor node, ponded depth in mm) into per-node series in metres.
+/// The columns are named y<row>_x<col> and must match, in order, the nodes of the forcing file loaded by
+/// FloodSceneConfig. ScenarioSwitcher sets floodCsvFile when the user changes experiment.
+/// </summary>
 public class CSVParser : MonoBehaviour
 {
+    [Tooltip("Hydrograph of the experiment shown at start. Leave empty to load the first experiment of the configuration.")]
     public TextAsset floodCsvFile;
     public FloodDataSet floodData = new FloodDataSet();
-    
-    [System.Serializable]
-    public struct CoordDef {
-        public float x;
-        public float z;
-        public float lat;
-        public float lon;
-        public CoordDef(float _x, float _z, float _lat, float _ln) { x=_x; z=_z; lat=_lat; lon=_ln; }
-    }
+    public int CurrentExperiment { get; private set; } = 0;
 
-    // 锚点信息 (已硬编码)
-    private readonly CoordDef[] FixedAnchors = new CoordDef[]
-    {
-        // grid nodes (y1345,x3891) (y1345,x3892) (y1346,x3891) (y1346,x3892), CSV column order
-        new CoordDef(3f, 5f, 29.954933f, -90.069618f),
-        new CoordDef(4f, 5f, 29.954933f, -90.068581f),
-        new CoordDef(3f, 6f, 29.955833f, -90.069618f),
-        new CoordDef(4f, 6f, 29.955833f, -90.068581f)
-    };
-    
-    // 最终修正：只使用逗号作为分隔符 (为 WSE_CLEAN.txt 优化)
-    private readonly char[] delimiters = new char[] { ',' };
+    private readonly char[] delimiters = { ',' };
 
     void Awake()
     {
+        var cfg = FloodSceneConfig.Instance;
+        if (floodCsvFile == null && cfg.Loaded) floodCsvFile = cfg.LoadHydrograph(0);
         if (floodCsvFile != null) ParseData();
+    }
+
+    /// <summary>Load the hydrograph of experiment i (by the configuration) and parse it.</summary>
+    public bool LoadExperiment(int i)
+    {
+        var t = FloodSceneConfig.Instance.LoadHydrograph(i);
+        if (t == null) return false;
+        floodCsvFile = t; CurrentExperiment = i;
+        ParseData();
+        return true;
     }
 
     public void ParseData()
     {
-        // 1. 初始化锚点结构
-        InitializeAnchorPoints();
-        
-        StringReader reader = new StringReader(floodCsvFile.text);
-        
-        // 2. 跳过表头行 (跳过 1 行表头: "TimeIndex,WSE_A,...")
-        if (reader.ReadLine() == null) return;
-        
-        string line;
-        int timeStepCount = 0;
-
-        // 3. 循环读取数据
+        var cfg = FloodSceneConfig.Instance;
+        floodData.anchorPoints.Clear();
+        floodData.totalTimeSteps = 0;
+        var reader = new StringReader(floodCsvFile.text);
+        string header = reader.ReadLine();
+        if (header == null) { Debug.LogError("[CSVParser] empty hydrograph file"); return; }
+        string[] cols = header.Trim().Split(delimiters);
+        for (int i = 1; i < cols.Length; i++) floodData.anchorPoints.Add(new AnchorPoint(cols[i].Trim()));
+        int n = floodData.anchorPoints.Count;
+        if (cfg.Loaded)
+        {
+            if (n != cfg.NodeCount)
+                Debug.LogError($"[CSVParser] {floodCsvFile.name}: {n} node columns but the forcing file lists {cfg.NodeCount} nodes");
+            else
+                for (int i = 0; i < n; i++)
+                {
+                    var a = floodData.anchorPoints[i]; var e = cfg.Export.nodes[i];
+                    if (a.y != e.y || a.x != e.x)
+                        Debug.LogError($"[CSVParser] column {i} is {a.column} but node {i} of the forcing file is y{e.y}_x{e.x}; the two files must list the nodes in the same order");
+                }
+        }
+        float toMetres = 0.001f;   // the export writes millimetres
+        if (cfg.Loaded && cfg.Export.depth_unit == "m") toMetres = 1f;
+        string line; int steps = 0;
         while ((line = reader.ReadLine()) != null)
         {
-            string trimmedLine = line.Trim();
-            
-            // 关键修正：如果行是空的或只有空格，则跳过
-            if (string.IsNullOrEmpty(trimmedLine)) continue;
-            
-            string[] values = trimmedLine.Split(delimiters, System.StringSplitOptions.RemoveEmptyEntries);
-            
-            // 检查列数：确保至少有 5 列（TimeIndex + 4列 WSE）
-            if (values.Length < 5) continue;
-            
-            for (int i = 0; i < floodData.anchorPoints.Count; i++)
+            string t = line.Trim();
+            if (string.IsNullOrEmpty(t)) continue;
+            string[] v = t.Split(delimiters);
+            if (v.Length < n + 1) continue;
+            for (int i = 0; i < n; i++)
             {
-                // WSE 数据在 values[1] 到 values[4]
-                if (float.TryParse(values[i + 1], out float wse_mm))
-                {
-                    // 核心转换：毫米 (mm) -> 米 (m)
-                    float wse_m = wse_mm / 1000f;
-                    floodData.anchorPoints[i].wseTimeSeries.Add(wse_m);
-                }
+                if (float.TryParse(v[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out float mm))
+                    floodData.anchorPoints[i].wseTimeSeries.Add(mm * toMetres);
+                else
+                    floodData.anchorPoints[i].wseTimeSeries.Add(0f);
             }
-            timeStepCount++;
+            steps++;
         }
-        
-        floodData.totalTimeSteps = timeStepCount;
-        
-        if (timeStepCount > 0)
-        {
-            Debug.Log($"SUCCESS! Data successfully loaded and parsed. Total time steps: {timeStepCount}.");
-        }
-        else
-        {
-             // 最终错误信息
-             Debug.LogError("FATAL DATA ERROR: Anchor points initialized, but 0 time steps were read. File is likely empty or structure is wrong.");
-        }
-    }
-
-    private void InitializeAnchorPoints()
-    {
-        floodData.anchorPoints.Clear();
-        foreach (var def in FixedAnchors)
-        {
-            // 注意：这里使用简化的坐标 (3f, 5f) 来避免大规模数字带来的浮点精度问题
-            floodData.anchorPoints.Add(new AnchorPoint(def.x, def.z, def.lat, def.lon));
-        }
+        floodData.totalTimeSteps = steps;
+        if (cfg.Loaded && cfg.Steps != steps)
+            Debug.LogError($"[CSVParser] {floodCsvFile.name} has {steps} hourly rows but the forcing file has {cfg.Steps}; both must cover the same window");
+        if (steps > 0) Debug.Log($"[CSVParser] {floodCsvFile.name}: {n} nodes, {steps} hourly rows");
+        else Debug.LogError("[CSVParser] no data rows read from " + floodCsvFile.name);
     }
 }

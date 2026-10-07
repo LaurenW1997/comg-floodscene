@@ -1,30 +1,29 @@
 using System.Collections.Generic;
 
-// 存储单个锚点的固定坐标和 WSE 时间序列
+// One anchor node: its grid indices and its ponded-depth series in metres (from the hydrograph CSV)
 [System.Serializable]
 public class AnchorPoint
 {
-    public float gridX;
-    public float gridZ;
-    public float lat;
-    public float lon;
-    
-    // 所有时间步的 WSE 数据 (已转换为米)
+    public int y;
+    public int x;
+    public string column;
     public List<float> wseTimeSeries = new List<float>();
 
-    public AnchorPoint(float x, float z, float lt, float ln)
+    public AnchorPoint(string col) { column = col; ParseColumn(col, out y, out x); }
+
+    public static bool ParseColumn(string col, out int y, out int x)
     {
-        gridX = x;
-        gridZ = z;
-        lat = lt;
-        lon = ln;
+        y = x = -1;
+        var m = System.Text.RegularExpressions.Regex.Match(col, @"^y(\d+)_x(\d+)$");
+        if (!m.Success) return false;
+        y = int.Parse(m.Groups[1].Value); x = int.Parse(m.Groups[2].Value);
+        return true;
     }
 }
 
 [System.Serializable]
 public class FloodDataSet
 {
-    // 关键修正: 初始化必须是 AnchorPoint 类型
     public List<AnchorPoint> anchorPoints = new List<AnchorPoint>();
     public int totalTimeSteps;
 }

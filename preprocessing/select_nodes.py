@@ -1,33 +1,24 @@
 #!/usr/bin/env python3
-"""Node selection script (Section 3.4, first step, Eq. 1).
+"""Node selection script (Section 3.3 and the first step of Section 3.4).
 
-Takes the coordinates of the target area (Lat0, Lon0) and two half-widths in meters
-(Dx zonal, Dy meridional), converts them to angular offsets
-
-    dphi    = Dy / R_earth
-    dlambda = Dx / (R_earth * cos(Lat0))
-
-and selects every node of the model grid whose coordinates fall within
-Lat0 +/- dphi and Lon0 +/- dlambda. The grid index bounds (y_min, y_max, x_min, x_max)
-are the extreme indices of those nodes. Every node in that index range is listed with
-its land-sea mask and terrain elevation; the export script requires them all to be
-land cells.
+Reads the configuration file, finds the grid node nearest to the target coordinates,
+and chooses the rows x cols block of nodes whose centroid lies nearest to the target
+among the blocks that contain that node. Choosing a block of fixed size, rather than
+every node within a distance, makes the number of nodes independent of where the
+target falls relative to the grid. Every node in the block must be a land cell.
 
 Usage (on the model server):
-    python select_nodes.py --grid /path/100m_MS_USACE_Verified.nc \
-        --lat0 29.9548 --lon0 -90.0692 --dx 100 --dy 100 --out aoi_nodes.json
+    python select_nodes.py --config ../config/new_orleans_french_quarter.json --out aoi_nodes.json
 
-The script prints the selected window and the node nearest to (Lat0, Lon0). Use
---expect 2x2 to fail unless the window is exactly 2 by 2 nodes.
+Nodes are listed row-major, rows from south to north and columns from west to east,
+which is also the column order of the exported hydrograph files.
 """
 import argparse, json, math, sys
 import numpy as np
-
-R_EARTH = 6371000.0
-NY, NX = 2680, 5510   # rows (y, south to north) x columns (x, west to east) of the 100 m grid
+from floodscene_config import load_config, enu
 
 
-def as_yx(arr, ny=NY, nx=NX):
+def as_yx(arr, ny, nx):
     arr = np.squeeze(np.asarray(arr))
     if arr.shape == (ny, nx):
         return arr
@@ -36,70 +27,71 @@ def as_yx(arr, ny=NY, nx=NX):
     raise SystemExit("grid array shape %s matches neither (%d,%d) nor its transpose" % (arr.shape, ny, nx))
 
 
-def angular_offsets(lat0, dx_m, dy_m):
-    """Eq. (1): half-widths in meters -> angular half-widths in degrees."""
-    dphi = math.degrees(dy_m / R_EARTH)
-    dlambda = math.degrees(dx_m / (R_EARTH * math.cos(math.radians(lat0))))
-    return dphi, dlambda
-
-
-def select_window(lat, lon, lat0, lon0, dphi, dlambda):
-    """Index bounds of the nodes whose coordinates fall within the angular window."""
-    inside = (np.abs(lat - lat0) <= dphi) & (np.abs(lon - lon0) <= dlambda)
-    ys, xs = np.nonzero(inside)
-    if ys.size == 0:
-        raise SystemExit("no grid node falls within the window; enlarge --dx/--dy")
-    return int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())
+def load_grid(cfg, path):
+    import xarray as xr
+    m = cfg["model"]
+    ny, nx = int(m["grid_rows"]), int(m["grid_cols"])
+    with xr.open_dataset(path) as g:
+        lat = as_yx(g[m["lat_var"]].values, ny, nx); lon = as_yx(g[m["lon_var"]].values, ny, nx)
+        mask = as_yx(g[m["mask_var"]].values, ny, nx); h = as_yx(g[m["depth_var"]].values, ny, nx)
+    return lat, lon, mask, h
 
 
 def nearest_node(lat, lon, lat0, lon0):
-    d = (lat - lat0) ** 2 + (lon - lon0) ** 2
+    d = (lat - lat0) ** 2 + (np.cos(np.radians(lat0)) * (lon - lon0)) ** 2
     y, x = np.unravel_index(int(np.argmin(d)), d.shape)
     return int(y), int(x)
 
 
-def load_grid(path):
-    import xarray as xr
-    with xr.open_dataset(path) as g:
-        lat = as_yx(g["lat_rho"].values); lon = as_yx(g["lon_rho"].values)
-        mask = as_yx(g["mask_rho"].values); h = as_yx(g["h"].values)
-        angle = as_yx(g["angle"].values) if "angle" in g.variables else None
-    return lat, lon, mask, h, angle
+def choose_block(lat, lon, lat0, lon0, yn, xn, rows, cols):
+    """Among the rows x cols blocks that contain node (yn, xn), the one whose centroid is nearest the target."""
+    best = None
+    for y0 in range(yn - rows + 1, yn + 1):
+        for x0 in range(xn - cols + 1, xn + 1):
+            if y0 < 0 or x0 < 0 or y0 + rows > lat.shape[0] or x0 + cols > lat.shape[1]:
+                continue
+            blk_lat = float(lat[y0:y0 + rows, x0:x0 + cols].mean())
+            blk_lon = float(lon[y0:y0 + rows, x0:x0 + cols].mean())
+            e, n = enu(blk_lat, blk_lon, lat0, lon0)
+            d = math.hypot(e, n)
+            if best is None or d < best[0]:
+                best = (d, y0, x0, blk_lat, blk_lon)
+    return best
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--grid", required=True, help="model grid file with lat_rho, lon_rho, mask_rho, h")
-    p.add_argument("--lat0", type=float, required=True); p.add_argument("--lon0", type=float, required=True)
-    p.add_argument("--dx", type=float, required=True, help="zonal half-width, m")
-    p.add_argument("--dy", type=float, required=True, help="meridional half-width, m")
+    p.add_argument("--config", required=True, help="FloodScene configuration file")
+    p.add_argument("--grid", default=None, help="override model.grid_file of the configuration")
     p.add_argument("--out", default="aoi_nodes.json")
-    p.add_argument("--expect", default=None, help="e.g. 2x2: fail unless the window has this many rows x columns")
     a = p.parse_args(argv)
 
-    lat, lon, mask, h, angle = load_grid(a.grid)
-    dphi, dlambda = angular_offsets(a.lat0, a.dx, a.dy)
-    y0, y1, x0, x1 = select_window(lat, lon, a.lat0, a.lon0, dphi, dlambda)
-    ny_, nx_ = y1 - y0 + 1, x1 - x0 + 1
-    yn, xn = nearest_node(lat, lon, a.lat0, a.lon0)
-    print("Lat0=%.6f Lon0=%.6f  Dx=%.0f m Dy=%.0f m  ->  dphi=%.6f deg  dlambda=%.6f deg" % (a.lat0, a.lon0, a.dx, a.dy, dphi, dlambda))
-    print("window: y %d..%d (%d rows), x %d..%d (%d columns); nearest node y=%d x=%d" % (y0, y1, ny_, x0, x1, nx_, yn, xn))
-    nodes = []
-    for y in range(y0, y1 + 1):
-        for x in range(x0, x1 + 1):
-            nodes.append({"y": y, "x": x, "lat": float(lat[y, x]), "lon": float(lon[y, x]),
-                          "mask": int(mask[y, x]), "land_elevation_m": -float(h[y, x]),
-                          "grid_angle_deg": (float(np.degrees(angle[y, x])) if angle is not None else None)})
-            n = nodes[-1]
-            print("  (y=%d, x=%d)  lat=%.6f lon=%.6f  mask=%d  land elev=%+.3f m%s"
-                  % (y, x, n["lat"], n["lon"], n["mask"], n["land_elevation_m"], "  <- nearest" if (y, x) == (yn, xn) else ""))
-    if a.expect:
-        er, ec = (int(v) for v in a.expect.lower().split("x"))
-        if (ny_, nx_) != (er, ec):
-            sys.exit("window is %dx%d, expected %s; adjust --lat0/--lon0/--dx/--dy" % (ny_, nx_, a.expect))
-    out = {"lat0": a.lat0, "lon0": a.lon0, "dx_m": a.dx, "dy_m": a.dy, "dphi_deg": dphi, "dlambda_deg": dlambda,
-           "y_min": y0, "y_max": y1, "x_min": x0, "x_max": x1, "nearest": {"y": yn, "x": xn},
-           "grid": a.grid, "nodes": nodes}
+    cfg = load_config(a.config)
+    grid_path = a.grid or cfg["model"]["grid_file"]
+    lat0, lon0 = float(cfg["target"]["lat"]), float(cfg["target"]["lon"])
+    rows, cols = int(cfg["aoi"]["rows"]), int(cfg["aoi"]["cols"])
+    lat, lon, mask, h = load_grid(cfg, grid_path)
+    yn, xn = nearest_node(lat, lon, lat0, lon0)
+    d, y0, x0, clat, clon = choose_block(lat, lon, lat0, lon0, yn, xn, rows, cols)
+    print("target %.6f N %.6f E; nearest node y=%d x=%d; %dx%d block y %d..%d x %d..%d, centroid %.6f %.6f, %.1f m from the target"
+          % (lat0, lon0, yn, xn, rows, cols, y0, y0 + rows - 1, x0, x0 + cols - 1, clat, clon, d))
+    land_value = int(cfg["model"].get("land_mask_value", 0))
+    nodes, bad = [], []
+    for y in range(y0, y0 + rows):
+        for x in range(x0, x0 + cols):
+            n = {"y": y, "x": x, "lat": float(lat[y, x]), "lon": float(lon[y, x]),
+                 "mask": int(mask[y, x]), "terrain_m": -float(h[y, x])}
+            nodes.append(n)
+            if n["mask"] != land_value:
+                bad.append((y, x, n["mask"]))
+            print("  (y=%d, x=%d)  lat=%.6f lon=%.6f  mask=%d  terrain %+.3f m" % (y, x, n["lat"], n["lon"], n["mask"], n["terrain_m"]))
+    if bad:
+        sys.exit("block straddles the land-sea mask at %s; the water level there is an elevation, not a depth. Move the target or shrink the block." % bad)
+    out = {"schema": "floodscene-nodes-1", "config": cfg["_path"], "grid": grid_path,
+           "target": {"lat": lat0, "lon": lon0}, "nearest": {"y": yn, "x": xn},
+           "aoi": {"rows": rows, "cols": cols, "y0": y0, "x0": x0, "centroid_lat": clat, "centroid_lon": clon,
+                   "centroid_distance_m": d},
+           "nodes": nodes}
     with open(a.out, "w") as f:
         json.dump(out, f, indent=2)
     print("wrote", a.out)
