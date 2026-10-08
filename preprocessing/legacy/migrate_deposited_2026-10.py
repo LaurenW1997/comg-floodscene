@@ -13,14 +13,15 @@ root = os.path.join(os.path.dirname(__file__), "..", "..")
 cfg = load_config(os.path.join(root, "config", "new_orleans_french_quarter.json"))
 hyd, frc = os.path.join(root, "data", "hydrographs"), os.path.join(root, "data", "forcing")
 meta = json.load(open(os.path.join(hyd, "metadata.json")))
-old = json.load(open(os.path.join(frc, "ida_sites_all.json")))
+src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(frc, "ida_sites_all.json")
+old = json.load(open(src))
 dec = cfg["export"]["depth_decimals"]
 for exp in cfg["experiments"]:
     df = pd.read_csv(os.path.join(hyd, exp["name"] + "_sfcheadsubrt_4pts.csv"), index_col=0)
     df.round(dec).to_csv(os.path.join(hyd, hydrograph_name(cfg, exp["name"])), float_format="%%.%df" % dec)
 df = pd.read_csv(os.path.join(hyd, "Exp1_full_record_4pts.csv"), index_col=0)
 df.round(dec).to_csv(os.path.join(hyd, hydrograph_name(cfg, "Exp1_full_record")), float_format="%%.%df" % dec)
-site = old["sites"][0]
+site = [x for x in old["sites"] if x["id"] == cfg["location_id"]][0]   # the old file held several sites; never take sites[0]
 nodes = []
 for n in meta["nodes"]:
     x, z = scene_xz(cfg, n["lat"], n["lon"])
@@ -41,7 +42,7 @@ forcing = {
     "provenance": {"config": "config/new_orleans_french_quarter.json", "grid": meta["grid"],
                    "rain_file": old["metadata"].get("rain_file", cfg["forcing"]["rain_file"]), "wind_file": old["metadata"].get("wind_file", cfg["forcing"]["wind_file"]),
                    "runs": [{"name": k, "run_dir": v} for k, v in meta["runs"].items()],
-                   "migrated_from": "ida_sites_all.json + metadata.json, 2026-10-07"},
+                   "migrated_from": "ida_sites_all.json (site new_orleans_french_quarter) + metadata.json, 2026-10-08"},
 }
 with open(os.path.join(frc, forcing_name(cfg)), "w") as f:
     json.dump(forcing, f, separators=(",", ":"))
