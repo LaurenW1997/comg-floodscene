@@ -23,7 +23,9 @@ public class FigureCapture : MonoBehaviour
     public HurricaneRainDriver rainDriver;
     public ScenarioSwitcher switcher;
     [Tooltip("Hide the scenario sign while capturing")]
-    public bool hideSign = true;
+    public bool hideSign = false;
+    [Tooltip("When the sign is shown, scale it up by this factor during the captures so its text stays legible in the printed figure; restored afterwards")]
+    public float signScale = 1.8f;
 
     private bool running = false;
 
@@ -48,13 +50,15 @@ public class FigureCapture : MonoBehaviour
         Directory.CreateDirectory(outputDir);
         var cfg = FloodSceneConfig.Instance;
         GameObject sign = null;
-        if (hideSign && switcher != null)
+        if (switcher != null)
         {
             if (switcher.pinchTarget != null) sign = switcher.pinchTarget.gameObject;
             else if (switcher.label != null) sign = switcher.label.gameObject;
             if (sign != null && !sign.activeSelf) sign = null;
-            if (sign != null) sign.SetActive(false);
         }
+        Vector3 signScale0 = Vector3.one;
+        if (sign != null && hideSign) sign.SetActive(false);
+        else if (sign != null && signScale > 0f && !Mathf.Approximately(signScale, 1f)) { signScale0 = sign.transform.localScale; sign.transform.localScale = signScale0 * signScale; }
         foreach (int step in steps)
             for (int r = 0; r < cfg.ExperimentCount; r++)
             {
@@ -72,7 +76,8 @@ public class FigureCapture : MonoBehaviour
                 Debug.Log($"[FigureCapture] {file}");
                 yield return new WaitForSeconds(1.0f);
             }
-        if (sign != null) sign.SetActive(true);
+        if (sign != null && hideSign) sign.SetActive(true);
+        else if (sign != null) sign.transform.localScale = signScale0;
         Debug.Log("[FigureCapture] done");
         running = false;
 #else
