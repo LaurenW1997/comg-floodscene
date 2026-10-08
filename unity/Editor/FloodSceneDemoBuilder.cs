@@ -19,6 +19,20 @@ public static class FloodSceneDemoBuilder
     const float Block = 100f;           // the street block, metres (the node block of the configuration)
     const float StreetWidth = 12f, Sidewalk = 3f, Curb = 0.12f;
 
+    [MenuItem("Chapter3/Open main scene")]
+    public static void OpenMain() { OpenScene("Assets/Scenes/MainScene.unity"); }
+
+    [MenuItem("Chapter3/Open minimal demo scene")]
+    public static void OpenDemo() { OpenScene(Folder + "/MinimalScene.unity"); }
+
+    static void OpenScene(string path)
+    {
+        if (Application.isPlaying) { Debug.LogError("[Demo] exit Play mode first"); return; }
+        if (!System.IO.File.Exists(path)) { Debug.LogError("[Demo] scene not found: " + path); return; }
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+    }
+
     [MenuItem("Chapter3/Create minimal demo scene")]
     public static void Run()
     {
