@@ -15,7 +15,7 @@ using UnityEngine.Rendering;
 /// </summary>
 public static class ScenarioSignStyler
 {
-    const float Width = 0.64f, Height = 0.40f, Radius = 0.06f;      // metres
+    const float Width = 0.64f, Height = 0.46f, Radius = 0.06f;      // metres
     const string MeshPath = "Assets/Mat_files/ScenarioSignPanel_mesh.asset";
     const string MatPath = "Assets/Mat_files/ScenarioSignPanel.mat";
     static readonly Vector3 DefaultPosition = new Vector3(0.5f, 1.3f, 1.8f);
@@ -97,7 +97,7 @@ public static class ScenarioSignStyler
         Undo.RecordObject(switcher, "Restyle scenario sign");
         var labels = new string[names.Length];
         for (int i = 0; i < names.Length; i++)
-            labels[i] = $"<size=50%><cspace=0.12em><color=#A8B8C8>EXPERIMENT {i + 1} OF {names.Length}</color></cspace></size>\n<b>{names[i]}</b>";
+            labels[i] = $"<size=65%><cspace=0.12em><color=#A8B8C8>EXPERIMENT {i + 1} OF {names.Length}</color></cspace></size>\n<b>{names[i]}</b>";
         switcher.labels = labels;
 
         Undo.RecordObject(label, "Restyle scenario sign"); Undo.RecordObject(label.rectTransform, "Restyle scenario sign");
@@ -112,6 +112,7 @@ public static class ScenarioSignStyler
         if (info == null) { info = Undo.AddComponent<SceneInfoPanel>(sign); }
         Undo.RecordObject(info, "Restyle scenario sign");
         info.text = label; info.switcher = switcher;
+        info.detailSize = "72%"; info.captionSize = "58%";
         info.followCamera = GameObject.Find("Right Hand Move") != null;
 
         // font size: the longest composed text must fit

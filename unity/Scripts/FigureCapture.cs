@@ -25,7 +25,7 @@ public class FigureCapture : MonoBehaviour
     [Tooltip("Hide the scenario sign while capturing")]
     public bool hideSign = false;
     [Tooltip("When the sign is shown, scale it up by this factor during the captures so its text stays legible in the printed figure; restored afterwards")]
-    public float signScale = 1.8f;
+    public float signScale = 2.2f;
 
     private bool running = false;
 

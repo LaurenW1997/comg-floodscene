@@ -23,8 +23,8 @@ public class SceneInfoPanel : MonoBehaviour
     public bool showForcing = true;
     [TextArea] public string caption = "Modeled depth from a simulation without municipal drainage";
     [Tooltip("Rich-text size of the time and depth lines relative to the experiment name")]
-    public string detailSize = "55%";
-    public string captionSize = "42%";
+    public string detailSize = "72%";
+    public string captionSize = "58%";
 
     [Header("Follow the user (Quest)")]
     public bool followCamera = false;
