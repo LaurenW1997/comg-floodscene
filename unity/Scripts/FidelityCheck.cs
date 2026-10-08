@@ -6,14 +6,14 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Fidelity check of Section 5.1 (editor Play mode): for every experiment and every integer hour of the
+/// Fidelity check of Section 5.1 (editor Play mode, F8 in the Game view): for every experiment and every integer hour of the
 /// window, freeze the scene, sample the height of the water surface mesh at each anchor node and write it
-/// next to the exported value. tests/fidelity_check.py reads the files. Press the hotkey in the Game view.
+/// next to the exported value. tests/fidelity_check.py reads the files. Press F8 in the Game view (F10 is taken by the Unity Recorder).
 /// </summary>
 public class FidelityCheck : MonoBehaviour
 {
     public string outputDir = "/Users/com/Desktop/Chapter3/validation/fidelity";
-    public Key hotkey = Key.F10;
+    public Key hotkey = Key.F8;
     [Header("References (found automatically when empty)")]
     public CSVParser parser;
     public FloodLevelMover mover;

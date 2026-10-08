@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fidelity test (Section 5.1): the rendered water height at the anchor nodes equals the exported value.
 
-FidelityCheck.cs, run in the Unity editor (F10 in Play mode), freezes the scene at every
+FidelityCheck.cs, run in the Unity editor (F8 in Play mode), freezes the scene at every
 integer hour of every experiment, samples the height of the water surface mesh at each
 node and writes one CSV per experiment:
 

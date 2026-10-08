@@ -181,7 +181,7 @@ public static class FloodSceneDemoBuilder
         string path = Folder + "/MinimalScene.unity";
         EditorSceneManager.SaveScene(scene, path);
         AssetDatabase.SaveAssets();
-        Debug.Log($"[Demo] minimal scene saved to {path}. Press Play: the water rises on the street block, Space cycles the experiments, F9 captures, F10 runs the fidelity check.");
+        Debug.Log($"[Demo] minimal scene saved to {path}. Press Play: the water rises on the street block, Space cycles the experiments, F9 captures, F8 runs the fidelity check.");
     }
 
     static void Box(GameObject parent, string name, Material m, Vector3 center, Vector3 size)
