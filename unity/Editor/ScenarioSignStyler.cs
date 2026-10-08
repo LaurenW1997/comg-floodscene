@@ -15,7 +15,7 @@ using UnityEngine.Rendering;
 /// </summary>
 public static class ScenarioSignStyler
 {
-    const float Width = 0.64f, Height = 0.46f, Radius = 0.06f;      // metres
+    const float Width = 0.64f, Height = 0.30f, Radius = 0.05f;      // metres
     const string MeshPath = "Assets/Mat_files/ScenarioSignPanel_mesh.asset";
     const string MatPath = "Assets/Mat_files/ScenarioSignPanel.mat";
     static readonly Vector3 DefaultPosition = new Vector3(0.5f, 1.3f, 1.8f);
