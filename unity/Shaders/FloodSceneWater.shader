@@ -1,14 +1,14 @@
-// Water surface for the minimal demo scene: turbid floodwater with two scrolling normal layers whose
-// strength HurricaneRainDriver drives from the wind speed (_WaveScale, _BumpStrength, _DetailStrength
-// under the property names the driver uses), a Fresnel term and a main-light specular highlight.
+// Water surface for the minimal demo scene: turbid floodwater in a single color with two scrolling normal
+// layers whose strength HurricaneRainDriver drives from the wind speed (_WaveScale, _BumpStrength,
+// _DetailStrength under the property names the driver uses), a Fresnel term and a main-light specular
+// highlight. The opacity comes from the second UV channel of the mesh, where FloodLevelMover writes it:
+// zero at the waterline, rising to one at opacityFadeDepth (5 cm), so the street shows through at the edge.
 // URP forward pass, transparent. Not for visionOS passthrough (which allows no code shaders).
 Shader "FloodScene/Water"
 {
     Properties
     {
-        _ShallowColor ("Shallow color", Color) = (0.36, 0.30, 0.20, 0.85)
-        _DeepColor ("Deep color", Color) = (0.22, 0.26, 0.17, 0.95)
-        _DepthFade ("Depth for the deep color (m)", Float) = 0.4
+        _WaterColor ("Water color", Color) = (0.29, 0.235, 0.16, 1)
         _NormalA ("Normal map A", 2D) = "bump" {}
         _NormalB ("Normal map B", 2D) = "bump" {}
         _TilingA ("Tiling A", Float) = 0.15
@@ -42,13 +42,14 @@ Shader "FloodScene/Water"
             TEXTURE2D(_NormalA); SAMPLER(sampler_NormalA);
             TEXTURE2D(_NormalB); SAMPLER(sampler_NormalB);
             CBUFFER_START(UnityPerMaterial)
-                half4 _ShallowColor, _DeepColor, _SkyColor;
-                float _DepthFade, _TilingA, _TilingB, _WaveScale, Vector1_B9F56378, Vector1_46E42935, _Smoothness, _FresnelPower;
+                half4 _WaterColor, _SkyColor;
+                float _TilingA, _TilingB, _WaveScale, Vector1_B9F56378, Vector1_46E42935, _Smoothness, _FresnelPower;
                 float4 _SpeedA, _SpeedB;
             CBUFFER_END
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
-            struct Varyings { float4 positionHCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1; float2 uv : TEXCOORD2; };
+            // uv1.x is the opacity FloodLevelMover writes for every vertex (uv1.y is the water depth in meters)
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; float2 uv1 : TEXCOORD1; };
+            struct Varyings { float4 positionHCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1; float2 uv : TEXCOORD2; float opacity : TEXCOORD3; };
 
             Varyings vert(Attributes IN)
             {
@@ -58,6 +59,7 @@ Shader "FloodScene/Water"
                 OUT.positionWS = p.positionWS;
                 OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
                 OUT.uv = IN.uv;
+                OUT.opacity = IN.uv1.x;
                 return OUT;
             }
 
@@ -75,14 +77,12 @@ Shader "FloodScene/Water"
                 float3 h = normalize(l.direction + v);
                 float spec = pow(saturate(dot(n, h)), lerp(8.0, 256.0, _Smoothness)) * (0.4 + 1.6 * _Smoothness);
                 float fres = pow(1.0 - saturate(dot(n, v)), _FresnelPower);
-                // the object sits at street level; depth is the height of the fragment above it
-                float depth = saturate(IN.positionWS.y / max(0.01, _DepthFade));
-                half4 water = lerp(_ShallowColor, _DeepColor, depth);
+                half4 water = _WaterColor;
                 float3 ambient = SampleSH(n);
                 float3 col = water.rgb * (ambient + l.color * (0.25 + 0.75 * ndl) * l.shadowAttenuation);
                 col = lerp(col, _SkyColor.rgb, fres * 0.6);
                 col += l.color * spec * l.shadowAttenuation;
-                return half4(col, saturate(water.a + fres * 0.3));
+                return half4(col, saturate(IN.opacity) * water.a);
             }
             ENDHLSL
         }

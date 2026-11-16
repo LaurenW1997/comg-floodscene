@@ -28,6 +28,10 @@ public class FloodLevelMover : MonoBehaviour
     public float shoreBias = 0.005f;
     [Tooltip("Amplitude (m) and horizontal scale (m) of the fixed perturbation. Taken from the configuration file at start unless overrideScenePerturbation is set.")]
     public float perturbationAmplitude = 0.025f;
+    [Header("Opacity written to the second UV set (x = opacity, y = depth in m), read by a transparent water material")]
+    public float opacityAtEdge = 0f;
+    public float opacityAtDepth = 1f;
+    public float opacityFadeDepth = 0.05f;
     public float perturbationScale = 12f;
     public bool overrideScenePerturbation = false;
 
@@ -66,6 +70,7 @@ public class FloodLevelMover : MonoBehaviour
     private MeshFilter meshFilter;
     private Mesh waterMesh;
     private Vector3[] baseVertices, workVertices;
+    private Vector2[] workUV1;
     private int[] vertexNodes;        // 4 per vertex
     private float[] vertexWeights;    // 4 per vertex
     private float[] vertexNoise;      // perturbation, already zeroed at the nodes
@@ -91,6 +96,11 @@ public class FloodLevelMover : MonoBehaviour
             {
                 if (!Initialize()) return;
                 isInitialized = true;
+                // apply the heights of the current hour in this same frame: the mesh has just been built flat at street
+                // level, and on a headset the next frame can be seconds away while the scene is still loading
+                int n0 = dataParser.floodData.totalTimeSteps;
+                if (freeze) { int f0 = Mathf.Clamp(freezeStep, 0, n0 - 1); currentIndex = f0; nextIndex = f0; lerpTimer = 0f; }
+                MoveSurface();
             }
             return;
         }
@@ -118,6 +128,8 @@ public class FloodLevelMover : MonoBehaviour
     public void Reinitialize() { isInitialized = false; currentIndex = 0; nextIndex = 1; lerpTimer = 0f; }
     /// <summary>After a new CSV: re-read the series and keep the current hour (scenario switch).</summary>
     public void ReloadData() { isInitialized = false; }
+    /// <summary>Rewrite the surface on the next frame (after a change of the opacity settings).</summary>
+    public void RefreshSurface() { meshDirty = true; }
 
     bool Initialize()
     {
@@ -166,7 +178,7 @@ public class FloodLevelMover : MonoBehaviour
         int n = Mathf.Clamp(cellsPerSpacing, 4, 400);
         side_u = (cols - 1) * n + 1; side_v = (rows - 1) * n + 1;
         int count = side_u * side_v;
-        baseVertices = new Vector3[count]; workVertices = new Vector3[count];
+        baseVertices = new Vector3[count]; workVertices = new Vector3[count]; workUV1 = new Vector2[count];
         vertexNodes = new int[count * 4]; vertexWeights = new float[count * 4];
         vertexNoise = new float[count]; vertexShore = new float[count];
         var uvs = new Vector2[count]; var normals = new Vector3[count];
@@ -255,8 +267,10 @@ public class FloodLevelMover : MonoBehaviour
             tmpW[0] = vertexWeights[o]; tmpW[1] = vertexWeights[o + 1]; tmpW[2] = vertexWeights[o + 2]; tmpW[3] = vertexWeights[o + 3];
             float h = HeightAt(tmpIdx, tmpW, vertexNoise[v], vertexShore[v]);
             workVertices[v] = new Vector3(baseVertices[v].x, h / yScale, baseVertices[v].z);
+            workUV1[v] = new Vector2(Mathf.Lerp(opacityAtEdge, opacityAtDepth, Mathf.Clamp01(h / Mathf.Max(0.001f, opacityFadeDepth))), h);
         }
         waterMesh.vertices = workVertices;
+        waterMesh.uv2 = workUV1;
         waterMesh.RecalculateBounds();
         for (int k = 0; k < nodeCount; k++) appliedHeights[k] = nodeHeights[k];
         meshDirty = false;

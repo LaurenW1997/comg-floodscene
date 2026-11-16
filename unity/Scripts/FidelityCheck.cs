@@ -6,9 +6,10 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Fidelity check of Section 5.1 (editor Play mode, F8 in the Game view): for every experiment and every integer hour of the
-/// window, freeze the scene, sample the height of the water surface mesh at each anchor node and write it
-/// next to the exported value. tests/fidelity_check.py reads the files. Press F8 in the Game view (F10 is taken by the Unity Recorder).
+/// Fidelity check of Section 5.1: for every experiment and every integer hour of the window, freeze the scene, sample the
+/// height of the water surface mesh at each anchor node and write it next to the exported value. tests/fidelity_check.py
+/// reads the files. In the editor press F8 in the Game view (F10 is taken by the Unity Recorder). In a headset build
+/// DeviceCapture starts it and points outputDir at the persistent data path of the device.
 /// </summary>
 public class FidelityCheck : MonoBehaviour
 {
@@ -19,6 +20,7 @@ public class FidelityCheck : MonoBehaviour
     public FloodLevelMover mover;
     public HurricaneRainDriver rainDriver;
     private bool running = false;
+    public bool Running => running;
 
     void Start()
     {
@@ -33,9 +35,8 @@ public class FidelityCheck : MonoBehaviour
         if (!running && kb != null && kb[hotkey].wasPressedThisFrame) StartCoroutine(RunAll());
     }
 
-    IEnumerator RunAll()
+    public IEnumerator RunAll()
     {
-#if UNITY_EDITOR
         running = true;
         Directory.CreateDirectory(outputDir);
         var cfg = FloodSceneConfig.Instance;
@@ -71,8 +72,5 @@ public class FidelityCheck : MonoBehaviour
         mover.freeze = false;
         parser.LoadExperiment(0); mover.Reinitialize(); rainDriver.SetExperiment(0);
         running = false;
-#else
-        yield break;
-#endif
     }
 }

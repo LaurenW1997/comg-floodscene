@@ -23,10 +23,18 @@ public class HurricaneRainDriver : MonoBehaviour
     public MeshRenderer waterRenderer;
 
     [Header("Rain")]
-    public float maxEmissionRate = 20000f;
+    public float maxEmissionRate = 12300f;
+    [Tooltip("Cap on live drops of each rain system (maxEmissionRate x dropLifetime should not exceed it)")]
+    public int maxParticles = 8000;
+    [Tooltip("Seconds a drop lives. fallSpeed x dropLifetime should just reach the street from the emitter (15 m above the user)")]
+    public float dropLifetime = 0.65f;
     [Tooltip("Rainfall rate (mm/h) at which the emission saturates; square-root mapping")]
     public float rainForMaxEmission = 25f;
     public float minEmissionRate = 100f;
+    [Tooltip("Zero-size drops emitted per second while it does not rain, so that the baked rain mesh is refreshed")]
+    public float idleEmissionRate = 5f;
+    [Tooltip("Multiplies the size of a drop")]
+    public float dropSizeScale = 1f;
     [Tooltip("Fall speed (m/s); the tilt of the rain is atan(wind x multiplier / fall speed)")]
     public float fallSpeed = 25f;
 
@@ -39,6 +47,8 @@ public class HurricaneRainDriver : MonoBehaviour
     public float bumpStrengthAtRefWind = 0.8f;
     public float detailStrengthAtRefWind = 0.5f;
     public float refWindSpeed = 15f;
+    [Tooltip("Lower bound of the wave factor (0 to 1): the ripple left on the water in calm air. 0 = flat when there is no wind")]
+    public float calmWaveFactor = 0.4f;
 
     private FloodSceneConfig cfg;
     private int totalSteps;
@@ -47,6 +57,7 @@ public class HurricaneRainDriver : MonoBehaviour
     private static readonly int BumpStrengthID = Shader.PropertyToID("Vector1_B9F56378");     // _BumpStrength
     private static readonly int DetailStrengthID = Shader.PropertyToID("Vector1_46E42935");   // _DetailStrength
     private bool warnedMismatch = false;
+    private readonly Dictionary<ParticleSystem, float> baseDropSize = new Dictionary<ParticleSystem, float>();
 
     public bool RainOn => cfg != null && cfg.Loaded && cfg.Experiment(experimentIndex) != null && cfg.Experiment(experimentIndex).rain;
     public bool WindOn => cfg != null && cfg.Loaded && cfg.Experiment(experimentIndex) != null && cfg.Experiment(experimentIndex).wind;
@@ -56,6 +67,14 @@ public class HurricaneRainDriver : MonoBehaviour
     {
         if (cfg == null || !cfg.Loaded || cfg.Export.rain_mm_h == null || cfg.Export.rain_mm_h.Length == 0) return 0f;
         return cfg.Export.rain_mm_h[Mathf.Clamp(step, 0, cfg.Export.rain_mm_h.Length - 1)];
+    }
+
+    void Awake()
+    {
+        // The rain systems are saved in the scene with a preview emission rate and prewarm, which would put some
+        // 20,000 drops in the very first frame. Nothing is emitted until the forcing of the current hour is applied.
+        foreach (var ps in FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None))
+            if (ps.gameObject.name.StartsWith("Hurricane Rain")) { var em = ps.emission; em.rateOverTime = 0f; ps.Clear(true); }
     }
 
     void Start()
@@ -70,7 +89,12 @@ public class HurricaneRainDriver : MonoBehaviour
         if (hurricaneRain != null) rainSystems.Add(hurricaneRain);
         foreach (var ps in FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None))
             if (ps.gameObject.activeInHierarchy && ps.gameObject.name.StartsWith("Hurricane Rain") && !rainSystems.Contains(ps)) rainSystems.Add(ps);
-        foreach (var ps in rainSystems) { var main = ps.main; main.gravityModifier = 0f; }
+        foreach (var ps in rainSystems)
+        {
+            var main = ps.main; main.gravityModifier = 0f;
+            if (maxParticles > 0) main.maxParticles = maxParticles;
+            if (dropLifetime > 0f) main.startLifetime = dropLifetime;
+        }
         Debug.Log($"[RainDriver] {rainSystems.Count} rain systems, {totalSteps} forcing steps, experiment {experimentIndex}");
         ReprewarmNow();
     }
@@ -101,7 +125,13 @@ public class HurricaneRainDriver : MonoBehaviour
         if (!WindOn) wind = 0f;
         ApplyRain(rain, wind, dir);
         ApplyWaves(wind);
-        if (ambience != null) ambience.stormIntensity = Mathf.Clamp01(Mathf.Max(rain / rainForMaxEmission, wind / refWindSpeed));
+        // audio: the rain loops follow the rainfall with the same square-root scaling as the emission rate, the wind loop the wind;
+        // lightning is still gated by the larger of the two linear ratios, as before
+        if (ambience != null)
+        {
+            ambience.SetForcing(Mathf.Sqrt(Mathf.Clamp01(rain / rainForMaxEmission)), Mathf.Clamp01(wind / refWindSpeed));
+            ambience.stormIntensity = Mathf.Clamp01(Mathf.Max(rain / rainForMaxEmission, wind / refWindSpeed));
+        }
     }
 
     void Update()
@@ -127,7 +157,12 @@ public class HurricaneRainDriver : MonoBehaviour
         foreach (var ps in rainSystems)
         {
             if (ps == null) continue;
-            var emission = ps.emission; emission.rateOverTime = rate;
+            // With no rain the system keeps emitting a few drops of zero size. A headset that bakes the particles to a
+            // mesh does not bake an empty system again, so without them the last real drops would stay on screen.
+            var emission = ps.emission; var main = ps.main;
+            if (!baseDropSize.TryGetValue(ps, out float size0)) { size0 = main.startSizeMultiplier; baseDropSize[ps] = size0; }
+            if (rate > 0f) { emission.rateOverTime = rate; main.startSizeMultiplier = size0 * dropSizeScale; }
+            else { emission.rateOverTime = idleEmissionRate; main.startSizeMultiplier = 0f; }
             var vel = ps.velocityOverLifetime; vel.x = vx; vel.z = vz; vel.y = -fallSpeed;
             var follower = ps.GetComponent<RainFollower>();
             if (follower != null)
@@ -141,7 +176,7 @@ public class HurricaneRainDriver : MonoBehaviour
     void ApplyWaves(float wind)
     {
         if (waterRenderer == null) return;
-        float k = Mathf.Clamp01(wind / refWindSpeed);
+        float k = Mathf.Max(calmWaveFactor, Mathf.Clamp01(wind / refWindSpeed));
         waterRenderer.GetPropertyBlock(propBlock);
         propBlock.SetFloat(WaveScaleID, waveScaleAtRefWind * k);
         propBlock.SetFloat(BumpStrengthID, bumpStrengthAtRefWind * k);
