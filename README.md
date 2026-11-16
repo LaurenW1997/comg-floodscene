@@ -11,7 +11,7 @@ tests/             fidelity test of Section 5.1 (reads the log written by Fideli
 unity/Scripts/     C# runtime scripts (copy into Assets/Scripts of a Unity 6 project)
 unity/Editor/      C# editor utilities (copy into Assets/Editor)
 unity/Shaders/     Street surface Shader Graph and water shader
-unity/manifest.json, unity/ProjectVersion.txt   package versions and editor version of the original project
+unity/manifest.json, unity/manifest_quest.json, unity/ProjectVersion.txt   package versions of the Apple Vision Pro and Meta Quest projects, and the editor version
 data/hydrographs/  Exp1 to Exp4 ponded depth at the anchor nodes, 97 hourly rows, 0.1 mm (per scenario)
 data/forcing/      HRRR wind and rainfall at the target over the same 97 hours, with the node metadata (per location)
 data/stations/     station tables behind the tables of Section 5
@@ -38,7 +38,7 @@ Requirements: Python 3 with numpy, pandas, xarray and netCDF4.
 
 ## Unity runtime
 
-Developed in Unity 6.2 (editor 6000.2.8f1) with the Universal Render Pipeline. The Apple Vision Pro build uses PolySpatial 2.4.3 and the Meta Quest 2 build uses OpenXR. `unity/manifest.json` lists the package versions.
+Developed in Unity 6.2 (editor 6000.2.8f1) with the Universal Render Pipeline. The Apple Vision Pro build uses PolySpatial 2.4.3 and the Meta Quest 2 build uses the OpenXR plugin 1.15.1. `unity/manifest.json` lists the package versions of the Apple Vision Pro project and `unity/manifest_quest.json` those of the Meta Quest project.
 
 Runtime scripts, in the order of the data path:
 
@@ -56,7 +56,7 @@ Runtime scripts, in the order of the data path:
 
 `unity/Editor/FloodSceneDemoBuilder.cs` (menu Chapter3, Create minimal demo scene) builds a scene that runs the whole runtime without the commercial city model or any third-party asset: a 100 m street block with a crossing, curbs, sidewalks and block buildings made of primitives, the `Road_Ida` street material with procedurally generated textures, the water surface with `unity/Shaders/FloodSceneWater.shader`, a built-in rain particle system, the data manager, the scenario sign and a fly camera. It saves `Assets/FloodScene/MinimalScene.unity`; Play runs the Ida case, Space cycles the experiments, F9 captures the panels and F8 runs the fidelity check. The scene runs in the editor and builds for the desktop; it is not a visionOS scene (the water shader is a code shader, which passthrough does not allow). `unity/Editor/StreetReliefReport.cs` reports the relief of the street surface inside the block (used for the city-model discussion of the paper). `MeshBaker.cs` bakes the rain rod mesh. `ScenarioSignStyler.cs` (menu Chapter3, Create or restyle scenario sign) creates the in-scene sign if the scene has none, or restyles it: a rounded translucent panel, a TextMeshPro label sized for the five lines of `SceneInfoPanel`, the collider that `ScenarioSwitcher` uses as pinch target, and camera following where the scene has joystick locomotion.
 
-To use the scripts, create a Unity 6 URP project, add the packages in `manifest.json`, copy `unity/Scripts`, `unity/Editor` and `unity/Shaders` into `Assets`, copy the configuration file to `Assets/Resources/FloodScene/floodscene.json` and the files of `data/hydrographs` and `data/forcing` into the same folder, and attach `FloodLevelMover`, `FloodTextureController` and `HurricaneRainDriver` to the water surface object, the street surface and the rain emitter of your own scene. The water surface object only needs a MeshFilter and a MeshRenderer with the water material; the mesh is built at start over the block of nodes placed by the configuration. The scripts drive any street geometry that carries the `Road_Ida` material. Retargeting to another location means a new configuration file, a new pair of exported files and a street geometry; another scenario at the same location means only a new hydrograph CSV.
+To use the scripts, create a Unity 6 URP project, add the packages in `manifest.json` (Apple Vision Pro) or `manifest_quest.json` (Meta Quest), copy `unity/Scripts`, `unity/Editor` and `unity/Shaders` into `Assets`, copy the configuration file to `Assets/Resources/FloodScene/floodscene.json` and the files of `data/hydrographs` and `data/forcing` into the same folder, and attach `FloodLevelMover`, `FloodTextureController` and `HurricaneRainDriver` to the water surface object, the street surface and the rain emitter of your own scene. The water surface object only needs a MeshFilter and a MeshRenderer with the water material; the mesh is built at start over the block of nodes placed by the configuration. The scripts drive any street geometry that carries the `Road_Ida` material. Retargeting to another location means a new configuration file, a new pair of exported files and a street geometry; another scenario at the same location means only a new hydrograph CSV.
 
 ## Data
 
@@ -69,7 +69,7 @@ The full hindcast output is held at LSU and can be regenerated with the GAm-CHFS
 
 ## Not included
 
-The photogrammetric city model (Reversed Interactive, 2023), the SUIMONO water system, the RainMaker and FullOpaqueRain particle assets, the Bitgem, MOOD WARE and SkySeries assets (the water Shader Graph of the full scene is a modified copy of a Bitgem graph), and the Unity scene that assembles them are commercial or third-party and are not redistributed.
+The commercial city model (ReversedInt., 2023), the SUIMONO water system, the RainMaker and FullOpaqueRain particle assets, the Bitgem, MOOD WARE and SkySeries assets (the water Shader Graph of the full scene is a modified copy of a Bitgem graph), and the Unity scene that assembles them are commercial or third-party and are not redistributed.
 
 ## License
 

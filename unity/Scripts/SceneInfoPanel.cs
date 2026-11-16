@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>
 /// The in-scene information panel (Section 4.6): experiment name, the model date and hour on display, the
-/// modeled water depth at the user's position, and a fixed caption. Attach to the scenario sign next to the
+/// rainfall rate and wind speed of that hour, the modeled water depth at the user's position, and a fixed caption. Attach to the scenario sign next to the
 /// TextMeshPro label that ScenarioSwitcher updates; the panel rewrites that label every frame.
 /// With followCamera the sign stays in front of the user (for joystick locomotion on the Meta Quest 2);
 /// without it the sign is world-locked (Apple Vision Pro, where it is also the pinch target).
@@ -64,10 +64,11 @@ public class SceneInfoPanel : MonoBehaviour
         }
         if (showForcing && mover != null && mover.IsInitialized && cfg != null && cfg.Loaded && cfg.Export.rain_mm_h != null && cfg.Export.rain_mm_h.Length > 0)
         {
-            int n = cfg.Export.rain_mm_h.Length;
-            int i0 = Mathf.Clamp(mover.CurrentIndex, 0, n - 1), i1 = Mathf.Clamp(mover.NextIndex, 0, n - 1);
-            float rain = Mathf.Lerp(cfg.Export.rain_mm_h[i0], cfg.Export.rain_mm_h[i1], mover.LerpT);
-            float wind = Mathf.Lerp(cfg.Export.wind_speed_mps[i0], cfg.Export.wind_speed_mps[i1], mover.LerpT);
+            // the values of the hour named on the line above, as they stand in the forcing file; the rain and the
+            // water surface move between the hours, the readout does not
+            int i = Mathf.Clamp(mover.CurrentIndex, 0, cfg.Export.rain_mm_h.Length - 1);
+            float rain = cfg.Export.rain_mm_h[i];
+            float wind = cfg.Export.wind_speed_mps[i];
             if (rainDriver != null && !rainDriver.RainOn) rain = 0f;
             if (rainDriver != null && !rainDriver.WindOn) wind = 0f;
             line += $"\n<size={detailSize}>rain {rain:F1} mm/h, wind {wind:F1} m/s</size>";

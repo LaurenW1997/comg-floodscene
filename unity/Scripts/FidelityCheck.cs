@@ -9,7 +9,7 @@ using UnityEngine.InputSystem;
 /// Fidelity check of Section 5.1: for every experiment and every integer hour of the window, freeze the scene, sample the
 /// height of the water surface mesh at each anchor node and write it next to the exported value. tests/fidelity_check.py
 /// reads the files. In the editor press F8 in the Game view (F10 is taken by the Unity Recorder). In a headset build
-/// DeviceCapture starts it and points outputDir at the persistent data path of the device.
+/// another script can start RunAll and point outputDir at the persistent data path of the device.
 /// </summary>
 public class FidelityCheck : MonoBehaviour
 {

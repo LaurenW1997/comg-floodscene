@@ -24,8 +24,8 @@ public class FloodTextureController : MonoBehaviour
     public float fringeDepth = 0.02f;
 
     [Header("3. Rain wetness (experiments with precipitation)")]
-    [Range(0f, 1f)] public float dampBase = 0.5f;
-    [Range(0f, 1f)] public float dampAfterRain = 0.8f;
+    [Range(0f, 1f)] public float dampBase = 0.35f;
+    [Range(0f, 1f)] public float dampAfterRain = 0.65f;
     [Tooltip("Recent rainfall (mm, decayed with the half-life) at which the wetness reaches dampAfterRain")]
     public float rainForFullDamp = 10f;
     public float dampHalfLifeHours = 12f;
