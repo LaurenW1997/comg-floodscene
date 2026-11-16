@@ -38,7 +38,7 @@ Requirements: Python 3 with numpy, pandas, xarray and netCDF4.
 
 ## Unity runtime
 
-Developed in Unity 6 LTS (6000.2.8f1) with the Universal Render Pipeline. The Apple Vision Pro build uses PolySpatial 2.4.3 and the Meta Quest 2 build uses OpenXR. `unity/manifest.json` lists the package versions.
+Developed in Unity 6.2 (editor 6000.2.8f1) with the Universal Render Pipeline. The Apple Vision Pro build uses PolySpatial 2.4.3 and the Meta Quest 2 build uses OpenXR. `unity/manifest.json` lists the package versions.
 
 Runtime scripts, in the order of the data path:
 
@@ -50,7 +50,6 @@ Runtime scripts, in the order of the data path:
 - `ScenarioSwitcher.cs` lets the user cycle through the experiments of the configuration inside the headset: a controller button on the Meta Quest 2, or on the Apple Vision Pro a pinch while looking at a sign (any object with a collider assigned to `pinchTarget`), or the space key in the editor. It loads the next hydrograph by name, keeps the playback at its current hour and switches the rain driver.
 - `SceneInfoPanel.cs` rewrites the label of the scenario sign every frame with the experiment name, the model date and hour on display, the rainfall rate and wind speed of that hour (with the removed component zeroed), the modeled water depth at the user's position (Eq. 2 evaluated at the camera) and a fixed caption stating that the depth comes from a simulation without municipal drainage; with `followCamera` the sign stays in front of the user, for joystick locomotion on the Meta Quest 2.
 - `FidelityCheck.cs` (editor, F8 in Play mode) freezes the scene at every hour of every experiment, samples the water surface mesh at each node and writes `fidelity_<Exp>.csv`; `tests/fidelity_check.py` reads the files and reports the largest deviation from the exported values (Section 5.1). The logs of the run reported in the paper (8 October 2026, Unity 6000.2.8f1 editor: 1552 samples, largest and root-mean-square deviation below 1e-4 mm) are in `tests/fidelity_logs_2026-10-08/`.
-- `FrameRateLogger.cs` records the frame time over one complete playback and writes mean and 99th-percentile frame time and mean frame rate to the persistent data path of the device.
 - `StormLightning.cs`, `StormAmbience.cs`, `SkyRotator.cs`, `SimpleStormCycle.cs` and `RainFollower.cs` are atmosphere and comfort helpers.
 - `EditorFlyCam.cs` and `FigureCapture.cs` are editor-only helpers for moving the camera and capturing the figure panels.
 

@@ -135,7 +135,6 @@ public static class FloodSceneDemoBuilder
         var parser = data.AddComponent<CSVParser>();
         data.AddComponent<FidelityCheck>();
         data.AddComponent<FigureCapture>().outputDir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "captures");
-        data.AddComponent<FrameRateLogger>().logging = false;
 
         var waterGo = new GameObject("RisingWater");
         waterGo.AddComponent<MeshFilter>();
