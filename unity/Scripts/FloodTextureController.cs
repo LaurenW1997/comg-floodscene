@@ -37,6 +37,11 @@ public class FloodTextureController : MonoBehaviour
     public int resolution = 100;
     public bool overrideSceneResolution = false;
 
+    [Header("4. Road UV frame (filled in by the editor and before a build)")]
+    [Tooltip("Road-local positions of the vertices at UV (0,0), (1,0) and (0,1)")]
+    [SerializeField] private bool uvFrameStored = false;
+    [SerializeField] private Vector3 uvCorner00, uvCorner10, uvCorner01;
+
     private Texture2D floodTexture;
     private Color[] pixelColors;
     private MaterialPropertyBlock propBlock;
@@ -75,13 +80,15 @@ public class FloodTextureController : MonoBehaviour
     }
 
     // The road material samples the mask through the road mesh's UV0, so the world position of a texel follows
-    // from the vertices at UV (0,0), (1,0) and (0,1).
-    bool TryGetRoadUvFrame(out Vector3 p00, out Vector3 du, out Vector3 dv)
+    // from the vertices at UV (0,0), (1,0) and (0,1). In a player build static batching replaces the mesh of a static
+    // road by a combined mesh that scripts cannot read, so the three corners are read in the editor and before a
+    // build (Editor/RoadMaskBuildStep.cs) and kept in the component in the road's local space.
+    bool ReadRoadUvCorners(out Vector3 c00, out Vector3 c10, out Vector3 c01)
     {
-        p00 = du = dv = Vector3.zero;
+        c00 = c10 = c01 = Vector3.zero;
         MeshFilter mf = roadRenderer != null ? roadRenderer.GetComponent<MeshFilter>() : null;
         Mesh mesh = mf != null ? mf.sharedMesh : null;
-        if (mesh == null || !mesh.isReadable) return false;
+        if (mesh == null || !mesh.isReadable || mesh.name.StartsWith("Combined Mesh")) return false;
         Vector3[] verts = mesh.vertices; Vector2[] uvs = mesh.uv;
         if (uvs == null || uvs.Length != verts.Length || verts.Length < 3) return false;
         int i00 = -1, i10 = -1, i01 = -1; float d00 = float.MaxValue, d10 = float.MaxValue, d01 = float.MaxValue;
@@ -94,16 +101,45 @@ public class FloodTextureController : MonoBehaviour
         }
         const float tol = 1e-4f;
         if (d00 > tol || d10 > tol || d01 > tol) return false;
-        Transform tr = roadRenderer.transform;
-        p00 = tr.TransformPoint(verts[i00]); du = tr.TransformPoint(verts[i10]) - p00; dv = tr.TransformPoint(verts[i01]) - p00;
+        c00 = verts[i00]; c10 = verts[i10]; c01 = verts[i01];
         return true;
+    }
+
+    /// <summary>Reads the UV corners of the road mesh and keeps them in the component. Returns false when the mesh cannot be read.</summary>
+    public bool StoreRoadUvFrame()
+    {
+        if (!ReadRoadUvCorners(out Vector3 c00, out Vector3 c10, out Vector3 c01)) return false;
+        uvCorner00 = c00; uvCorner10 = c10; uvCorner01 = c01; uvFrameStored = true;
+        return true;
+    }
+
+#if UNITY_EDITOR
+    void OnValidate() { if (!Application.isPlaying) StoreRoadUvFrame(); }
+#endif
+
+    bool TryGetRoadUvFrame(out Vector3 p00, out Vector3 du, out Vector3 dv)
+    {
+        p00 = du = dv = Vector3.zero;
+        if (roadRenderer == null) return false;
+        Vector3 c00 = uvCorner00, c10 = uvCorner10, c01 = uvCorner01;
+        if (!uvFrameStored && !ReadRoadUvCorners(out c00, out c10, out c01)) return false;
+        Transform tr = roadRenderer.transform;
+        p00 = tr.TransformPoint(c00); du = tr.TransformPoint(c10) - p00; dv = tr.TransformPoint(c01) - p00;
+        return true;
+    }
+
+    /// <summary>The UV frame in scene coordinates, for log lines.</summary>
+    public string RoadUvFrameText()
+    {
+        if (!TryGetRoadUvFrame(out Vector3 p00, out Vector3 du, out Vector3 dv)) return "no road UV frame";
+        return $"origin ({p00.x:F1}, {p00.z:F1}), u ({du.x:F1}, {du.z:F1}), v ({dv.x:F1}, {dv.z:F1}){(uvFrameStored ? ", kept in the component" : "")}";
     }
 
     void PrecomputeWeights()
     {
         bool haveFrame = TryGetRoadUvFrame(out Vector3 p00, out Vector3 du, out Vector3 dv);
-        if (haveFrame) Debug.Log($"[FloodTexture] mask follows the road UV frame: origin ({p00.x:F1}, {p00.z:F1}), u ({du.x:F1}, {du.z:F1}), v ({dv.x:F1}, {dv.z:F1})");
-        else Debug.LogWarning("[FloodTexture] road mesh UV not readable; the mask is assumed to cover the node block exactly");
+        if (haveFrame) Debug.Log($"[FloodTexture] mask follows the road UV frame: {RoadUvFrameText()}");
+        else Debug.LogWarning("[FloodTexture] the road mesh cannot be read and no UV frame is kept in the component; the mask is assumed to cover the node block exactly");
         int count = resolution * resolution;
         poolIdx = new int[count * 4]; poolW = new float[count * 4]; poolNoise = new float[count]; poolShore = new float[count];
         for (int y = 0; y < resolution; y++)

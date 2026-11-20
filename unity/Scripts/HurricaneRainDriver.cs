@@ -35,6 +35,10 @@ public class HurricaneRainDriver : MonoBehaviour
     public float idleEmissionRate = 5f;
     [Tooltip("Multiplies the size of a drop")]
     public float dropSizeScale = 1f;
+    [Tooltip("Multiplies the start size of a drop along the two short axes of the rod (x, y) and along its length (z). (1, 1, 1) leaves the particle system as it is")]
+    public Vector3 dropAxisScale = Vector3.one;
+    [Tooltip("Multiplies the opacity of a drop. 1 leaves the particle system as it is")]
+    [Range(0f, 1f)] public float dropAlpha = 1f;
     [Tooltip("Fall speed (m/s); the tilt of the rain is atan(wind x multiplier / fall speed)")]
     public float fallSpeed = 25f;
 
@@ -58,6 +62,9 @@ public class HurricaneRainDriver : MonoBehaviour
     private static readonly int DetailStrengthID = Shader.PropertyToID("Vector1_46E42935");   // _DetailStrength
     private bool warnedMismatch = false;
     private readonly Dictionary<ParticleSystem, float> baseDropSize = new Dictionary<ParticleSystem, float>();
+    private struct DropShape { public ParticleSystem.MinMaxCurve y, z; public ParticleSystem.MinMaxGradient color; }
+    private readonly Dictionary<ParticleSystem, DropShape> baseDropShape = new Dictionary<ParticleSystem, DropShape>();
+    private readonly Dictionary<ParticleSystem, Vector3> appliedDropShape = new Dictionary<ParticleSystem, Vector3>();
 
     public bool RainOn => cfg != null && cfg.Loaded && cfg.Experiment(experimentIndex) != null && cfg.Experiment(experimentIndex).rain;
     public bool WindOn => cfg != null && cfg.Loaded && cfg.Experiment(experimentIndex) != null && cfg.Experiment(experimentIndex).wind;
@@ -161,8 +168,9 @@ public class HurricaneRainDriver : MonoBehaviour
             // mesh does not bake an empty system again, so without them the last real drops would stay on screen.
             var emission = ps.emission; var main = ps.main;
             if (!baseDropSize.TryGetValue(ps, out float size0)) { size0 = main.startSizeMultiplier; baseDropSize[ps] = size0; }
-            if (rate > 0f) { emission.rateOverTime = rate; main.startSizeMultiplier = size0 * dropSizeScale; }
+            if (rate > 0f) { emission.rateOverTime = rate; main.startSizeMultiplier = size0 * dropSizeScale * dropAxisScale.x; }
             else { emission.rateOverTime = idleEmissionRate; main.startSizeMultiplier = 0f; }
+            ApplyDropShape(ps);
             var vel = ps.velocityOverLifetime; vel.x = vx; vel.z = vz; vel.y = -fallSpeed;
             var follower = ps.GetComponent<RainFollower>();
             if (follower != null)
@@ -170,6 +178,37 @@ public class HurricaneRainDriver : MonoBehaviour
                 float t = follower.offset.y / Mathf.Max(1f, fallSpeed);
                 follower.offset.x = -vx * t; follower.offset.z = -vz * t;
             }
+        }
+    }
+
+    /// <summary>Scale the other two axes of the drop and its opacity. Nothing is touched while the settings are (1, 1, 1) and 1.</summary>
+    void ApplyDropShape(ParticleSystem ps)
+    {
+        var want = new Vector3(dropAxisScale.y, dropAxisScale.z, dropAlpha);
+        bool touched = appliedDropShape.TryGetValue(ps, out Vector3 have);
+        if (touched ? have == want : want == Vector3.one) return;
+        var main = ps.main;
+        if (!baseDropShape.TryGetValue(ps, out DropShape b))
+        {
+            b = new DropShape { y = main.startSizeY, z = main.startSizeZ, color = main.startColor };
+            baseDropShape[ps] = b;
+        }
+        if (main.startSize3D) { main.startSizeY = Scaled(b.y, want.x); main.startSizeZ = Scaled(b.z, want.y); }
+        if (b.color.mode == ParticleSystemGradientMode.Color)
+        {
+            Color c = b.color.color; c.a *= want.z;
+            main.startColor = new ParticleSystem.MinMaxGradient(c);
+        }
+        appliedDropShape[ps] = want;
+    }
+
+    static ParticleSystem.MinMaxCurve Scaled(ParticleSystem.MinMaxCurve c, float s)
+    {
+        switch (c.mode)
+        {
+            case ParticleSystemCurveMode.Constant: return new ParticleSystem.MinMaxCurve(c.constant * s);
+            case ParticleSystemCurveMode.TwoConstants: return new ParticleSystem.MinMaxCurve(c.constantMin * s, c.constantMax * s);
+            default: c.curveMultiplier *= s; return c;
         }
     }
 

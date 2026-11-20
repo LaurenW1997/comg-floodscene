@@ -22,7 +22,9 @@ public class FidelityCheck : MonoBehaviour
     private bool running = false;
     public bool Running => running;
 
-    void Start()
+    void Start() { FindReferences(); }
+
+    void FindReferences()
     {
         if (parser == null) parser = FindFirstObjectByType<CSVParser>();
         if (mover == null) mover = FindFirstObjectByType<FloodLevelMover>();
@@ -37,6 +39,8 @@ public class FidelityCheck : MonoBehaviour
 
     public IEnumerator RunAll()
     {
+        FindReferences();          // a script that has just added this component calls RunAll before Start has run
+        if (parser == null || mover == null || rainDriver == null) { Debug.LogError("[FidelityCheck] no parser, mover or rain driver in the scene"); yield break; }
         running = true;
         Directory.CreateDirectory(outputDir);
         var cfg = FloodSceneConfig.Instance;
