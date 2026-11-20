@@ -31,6 +31,9 @@ public class SceneInfoPanel : MonoBehaviour
     public Vector3 followOffset = new Vector3(0f, -0.25f, 1.8f);   // right, up, forward of the user's head
     public float followSmoothing = 4f;
 
+    /// <summary>One more line for the sign, set by another script and shown above the caption; empty for none.</summary>
+    [NonSerialized] public string extraLine = "";
+
     private FloodSceneConfig cfg;
     private Camera cam;
     private string lastText = "";
@@ -78,6 +81,7 @@ public class SceneInfoPanel : MonoBehaviour
             float h = mover.HeightAtWorld(cam.transform.position);
             line += $"\n<size={detailSize}>" + (mover.SurfaceVisible && h > 0.005f ? $"water depth here {h:F2} m" : "no standing water here") + "</size>";
         }
+        if (!string.IsNullOrEmpty(extraLine)) line += $"\n<size={detailSize}>{extraLine}</size>";
         if (!string.IsNullOrEmpty(caption)) line += $"\n<size={captionSize}><color=#A8B8C8>{caption}</color></size>";
         return line;
     }
