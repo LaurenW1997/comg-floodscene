@@ -11,7 +11,7 @@ using UnityEngine.Rendering;
 /// box collider, assigned to ScenarioSwitcher.pinchTarget and .label, with a SceneInfoPanel), or restyles the
 /// existing one. The label carries the experiment name (ScenarioSwitcher.labels), the model date and hour, the
 /// water depth at the user's position and a fixed caption (SceneInfoPanel). In a scene with joystick
-/// locomotion (an object named "Right Hand Move") the sign follows the user; otherwise it is world-locked.
+/// locomotion (an object named "Right Hand Move" or "Locomotion System") the sign follows the user; otherwise it is world-locked.
 /// </summary>
 public static class ScenarioSignStyler
 {
@@ -113,7 +113,7 @@ public static class ScenarioSignStyler
         Undo.RecordObject(info, "Restyle scenario sign");
         info.text = label; info.switcher = switcher;
         info.detailSize = "72%"; info.captionSize = "58%";
-        info.followCamera = GameObject.Find("Right Hand Move") != null;
+        info.followCamera = GameObject.Find("Right Hand Move") != null || GameObject.Find("Locomotion System") != null;
 
         // font size: the longest composed text must fit
         string sample = $"\n<size={info.detailSize}>30 Aug 2021, 00:00 UTC</size>\n<size={info.detailSize}>rain 34.6 mm/h, wind 13.3 m/s</size>\n<size={info.detailSize}>no standing water here</size>\n<size={info.captionSize}><color=#A8B8C8>{info.caption}</color></size>";
