@@ -1,4 +1,4 @@
-"""Shared loader for the FloodScene configuration file (Section 3.5).
+"""Shared loader for the FloodScene configuration file (Section 3.4).
 
 The same JSON file is read by the preprocessing scripts here and by the Unity
 application (FloodSceneConfig.cs). Paths in it are those of the model server.

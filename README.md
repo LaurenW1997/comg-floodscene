@@ -5,7 +5,7 @@ A configurable pipeline from coupled hydrological and ocean simulations to stand
 ## Layout
 
 ```
-config/            the configuration file (Section 3.5): one JSON read by the preprocessing and by the Unity application
+config/            the configuration file (Section 3.4): one JSON read by the preprocessing and by the Unity application
 preprocessing/     Python scripts that reduce the model output to the exported files (run on the model server)
 tests/             fidelity test of Section 5.1 (reads the log written by FidelityCheck.cs)
 unity/Scripts/     C# runtime scripts (copy into Assets/Scripts of a Unity 6 project)
@@ -26,7 +26,7 @@ Everything that depends on the event, the location or the model grid is in one f
 Two scripts, run on the model server, reduce the hindcast to the exported files. `RUN_ON_COMSRV6.md` lists the commands used for the paper.
 
 - `select_nodes.py --config <file>` is the node selection script (Section 3.3). It finds the grid node nearest to the target and chooses the rows x cols block of nodes whose centroid lies nearest to the target among the blocks containing that node, checks that every node is a land cell, and writes `aoi_nodes.json` (node indices, coordinates, terrain elevations).
-- `export_products.py --config <file> --nodes aoi_nodes.json` is the export script (Section 3.4). For every experiment it cuts the hourly output to the window and writes one hydrograph CSV (ponded depth in mm to 0.1 mm, one column per node, in the node order of `aoi_nodes.json`), and it writes the forcing JSON: hourly wind speed, wind direction (toward which the wind blows) and rainfall rate at the target from the HRRR files, together with the node indices, coordinates and terrain elevations and the declaration of the quantity and the datum. These two kinds of file are all the application reads (Table 2 of the paper). An `export_log.json` records what was read.
+- `export_products.py --config <file> --nodes aoi_nodes.json` is the export script (Section 3.3). For every experiment it cuts the hourly output to the window and writes one hydrograph CSV (ponded depth in mm to 0.1 mm, one column per node, in the node order of `aoi_nodes.json`), and it writes the forcing JSON: hourly wind speed, wind direction (toward which the wind blows) and rainfall rate at the target from the HRRR files, together with the node indices, coordinates and terrain elevations and the declaration of the quantity and the datum. These two kinds of file are all the application reads (Table 2 of the paper). An `export_log.json` records what was read.
 - `verify_products.py` compares a fresh export with the files deposited in `data/`.
 - `floodscene_config.py` is the shared loader of the configuration file.
 

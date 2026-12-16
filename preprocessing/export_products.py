@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export script (Section 3.4, steps 2 to 4).
+"""Export script (Section 3.3).
 
 Reads the configuration file and the nodes chosen by select_nodes.py, cuts the hourly
 model output of every experiment to the export window, and writes the two kinds of file

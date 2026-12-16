@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "FloodScene: preprocessing scripts, configuration file, Unity application scripts and example data"
+type: software
+version: "1.0.0"
+license: MIT
+abstract: "Preprocessing scripts, Unity runtime scripts, the configuration file and the exported products of the Hurricane Ida (2021) case for FloodScene, a pipeline that delivers coupled ocean-hydrological model output to standalone headsets (Apple Vision Pro and Meta Quest 2)."
+authors:
+  - given-names: Yixuan
+    family-names: Wang
+    affiliation: "Department of Oceanography and Coastal Sciences, Louisiana State University"
+  - given-names: Z. George
+    family-names: Xue
+    affiliation: "Department of Oceanography and Coastal Sciences and Center for Computation and Technology, Louisiana State University"
+  - given-names: Xiaochen
+    family-names: Zhao
+    affiliation: "Department of Oceanography and Coastal Sciences and Center for Computation and Technology, Louisiana State University"
+  - given-names: Daoyang
+    family-names: Bao
+    affiliation: "Department of Oceanography and Coastal Sciences, Louisiana State University"
+keywords:
+  - compound flooding
+  - storm surge
+  - coupled ocean-hydrological modeling
+  - virtual reality
+  - mixed reality
+  - digital twin

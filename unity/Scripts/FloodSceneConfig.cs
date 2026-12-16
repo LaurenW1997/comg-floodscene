@@ -38,7 +38,7 @@ using UnityEngine;
 
 /// <summary>
 /// Loads the configuration file and the exported forcing file, and places the block of anchor nodes in the
-/// scene (Section 3.5 of the paper). Every other script reads the location, the nodes, the experiments and the
+/// scene (Section 3.4 of the paper). Every other script reads the location, the nodes, the experiments and the
 /// scene transform from here instead of carrying them in its own fields.
 ///
 /// Files are loaded from Resources/<resourcesFolder>/: the configuration as <configResourceName>.json and the

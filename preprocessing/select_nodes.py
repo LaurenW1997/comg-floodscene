@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Node selection script (Section 3.3 and the first step of Section 3.4).
+"""Node selection script (Sections 3.2 and 3.3).
 
 Reads the configuration file, finds the grid node nearest to the target coordinates,
 and chooses the rows x cols block of nodes whose centroid lies nearest to the target

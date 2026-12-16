@@ -9,7 +9,7 @@ CFG=../config/new_orleans_french_quarter.json
 # Section 3.3: node selection. Prints the nearest node, the chosen block and every node's mask and terrain.
 python select_nodes.py --config $CFG --out aoi_nodes.json
 
-# Section 3.4: hydrographs (0.1 mm) and the forcing JSON with the node metadata
+# Section 3.3: hydrographs (0.1 mm) and the forcing JSON with the node metadata
 python export_products.py --config $CFG --nodes aoi_nodes.json --out exported
 
 # compare with the deposited files
